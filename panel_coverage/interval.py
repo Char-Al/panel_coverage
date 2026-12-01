@@ -1,0 +1,107 @@
+"""Opérations sur les intervalles génomiques (BED : 0-based, demi-ouvert)."""
+
+from __future__ import annotations
+
+import bisect
+from dataclasses import dataclass
+from typing import Dict, Iterable, List, Optional
+
+
+@dataclass
+class Interval:
+    chrom: str
+    start: int
+    end: int
+    name: str = ""
+
+
+def merge(intervals: Iterable[Interval]) -> List[Interval]:
+    merged: List[Interval] = []
+    for iv in sorted(intervals, key=lambda i: (i.chrom, i.start, i.end)):
+        if merged and iv.chrom == merged[-1].chrom and iv.start <= merged[-1].end:
+            merged[-1].end = max(merged[-1].end, iv.end)
+        else:
+            merged.append(Interval(iv.chrom, iv.start, iv.end, iv.name))
+    return merged
+
+
+def subtract(a: Iterable[Interval], b: Iterable[Interval]) -> List[Interval]:
+    blocked: Dict[str, List[Interval]] = {}
+    for iv in merge(b):
+        blocked.setdefault(iv.chrom, []).append(iv)
+
+    result: List[Interval] = []
+    for iv in a:
+        current = iv
+        for b_iv in blocked.get(iv.chrom, []):
+            if b_iv.start >= current.end:
+                break
+            if b_iv.end <= current.start:
+                continue
+            if b_iv.start > current.start:
+                result.append(Interval(current.chrom, current.start, b_iv.start, current.name))
+            current = Interval(current.chrom, max(current.start, b_iv.end), current.end, current.name)
+        if current.end > current.start:
+            result.append(current)
+    return result
+
+
+class IntervalIndex:
+    """Index par chromosome pour des requêtes rapides de chevauchement."""
+
+    def __init__(self, intervals: Iterable[Interval]) -> None:
+        by_chrom: Dict[str, List[Interval]] = {}
+        for iv in intervals:
+            by_chrom.setdefault(iv.chrom, []).append(iv)
+        self._by_chrom: Dict[str, List[Interval]] = {
+            chrom: merge(ivs) for chrom, ivs in by_chrom.items()
+        }
+        self._starts: Dict[str, List[int]] = {
+            chrom: [iv.start for iv in ivs] for chrom, ivs in self._by_chrom.items()
+        }
+
+    def first_overlapping(self, chrom: str, start: int, end: int) -> Optional[Interval]:
+        data = self._by_chrom.get(chrom)
+        if not data:
+            return None
+        i = bisect.bisect_right(self._starts[chrom], start) - 1
+        i = max(i, 0)
+        while i < len(data) and data[i].start < end:
+            if data[i].end > start:
+                return data[i]
+            i += 1
+        return None
+
+    def contains(self, chrom: str, start: int, end: int) -> bool:
+        return self.first_overlapping(chrom, start, end) is not None
+
+    def contains_point(self, chrom: str, pos: int) -> bool:
+        return self.contains(chrom, pos, pos + 1)
+
+
+def read_bed(path) -> List[Interval]:
+    intervals: List[Interval] = []
+    with open(path) as handle:
+        for line in handle:
+            if not line.strip() or line.startswith(("#", "track", "browser")):
+                continue
+            fields = line.rstrip("\n").split("\t")
+            name = fields[3] if len(fields) > 3 else ""
+            intervals.append(Interval(fields[0], int(fields[1]), int(fields[2]), name))
+    return intervals
+
+
+def write_bed(path, intervals: Iterable[Interval]) -> int:
+    count = 0
+    with open(path, "w") as handle:
+        for iv in sorted(intervals, key=lambda i: (i.chrom, i.start, i.end)):
+            handle.write(f"{iv.chrom}\t{iv.start}\t{iv.end}\t{iv.name}\n")
+            count += 1
+    return count
+
+
+def rename(intervals: Iterable[Interval], mapping: Dict[str, str]) -> List[Interval]:
+    return [
+        Interval(mapping.get(iv.chrom, iv.chrom), iv.start, iv.end, iv.name)
+        for iv in intervals
+    ]

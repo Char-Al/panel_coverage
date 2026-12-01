@@ -1,0 +1,4 @@
+# Sequence-Name	Sequence-Role	Assigned-Molecule	Assigned-Molecule-Location/Type	GenBank-Accn	Relationship	RefSeq-Accn	Assembly-Unit	Sequence-Length	UCSC-style-name
+1	assembled-molecule	1	na	CM000663.2	=	NC_000001.11	Primary Assembly	248956422	chr1
+17	assembled-molecule	17	na	CM000679.2	=	NC_000017.11	Primary Assembly	83257441	chr17
+NW_009646201.1	unplaced-scaffold	na	na	KQ080336.1	=	NW_009646201.1	Chromosome 1 Unplaced	2455228	na

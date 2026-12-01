@@ -1,0 +1,10 @@
+##fileformat=VCFv4.2
+##INFO=<ID=CLNSIG,Number=.,Type=String,Description="Clinical significance">
+##INFO=<ID=CLNREVSTAT,Number=.,Type=String,Description="Review status (stars)">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+NC_000017.11	43120000	rs1	A	G	.	.	CLNSIG=Pathogenic;CLNREVSTAT=criteria_provided,_multiple_submitters|★★
+NC_000017.11	7687400	rs2	C	T	.	.	CLNSIG=Pathogenic;CLNREVSTAT=reviewed_by_expert_panel|★★
+NC_000017.11	43125000	rs3	T	C	.	.	CLNSIG=Pathogenic/Likely_pathogenic;CLNREVSTAT=reviewed_by_expert_panel|★★
+NC_000017.11	7687600	rs4	G	A	.	.	CLNSIG=Likely_pathogenic,low_penetrance;CLNREVSTAT=criteria_provided,_multiple_submitters|★★
+NC_000017.11	7687600	rs5	T	C	.	.	CLNSIG=Conflicting_classifications_of_pathogenicity;CLNREVSTAT=criteria_provided,_conflicting_classification|★★
+NC_000001.11	100000	rs6	T	C	.	.	CLNSIG=Pathogenic;CLNREVSTAT=criteria_provided,_multiple_submitters|★★

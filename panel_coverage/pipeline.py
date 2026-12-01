@@ -1,0 +1,194 @@
+"""Pipeline : panel de gènes -> BED de séquençage + variants ClinVar non couverts."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence, Tuple
+
+from .assembly import read_chrom_map, read_assembly_report, write_chrom_map
+from .clinvar import ClinvarVariant, is_reported, iter_clinvar_vcf, open_text
+from .gtf import filter_gtf_by_genes, iter_gtf, read_gene_list
+from .interval import Interval, IntervalIndex, read_bed, rename, subtract, write_bed
+
+CDS_FEATURES = frozenset({"CDS", "start_codon", "stop_codon"})
+
+
+@dataclass
+class PanelBuild:
+    genes: List[str]
+    missing_genes: List[str]
+    genes_without_nm: List[str]
+    gene_bed: List[Interval]
+    cds_bed: List[Interval]
+    notcovered_bed: List[Interval]
+    panel_gtf_lines: List[str]
+    n_transcripts: int
+
+
+def build_panel(
+    genelist_path,
+    gtf_path,
+    flank: int = 50,
+    transcript_prefixes: Sequence[str] = ("NM_",),
+    chrom_prefixes: Sequence[str] = ("NC_",),
+) -> PanelBuild:
+    genes = read_gene_list(genelist_path)
+    with open(gtf_path) as handle:
+        records = list(filter_gtf_by_genes(iter_gtf(handle), genes))
+
+    found = {rec.gene for rec in records}
+    found_upper = {gene.upper() for gene in found}
+    missing = [gene for gene in genes if gene.upper() not in found_upper]
+
+    panel_gtf_lines = [rec.line for rec in records]
+
+    gene_bed = [
+        Interval(rec.chrom, rec.start - 1, rec.end, rec.gene)
+        for rec in records
+        if rec.feature == "gene"
+    ]
+
+    groups: Dict[Tuple[str, str], List] = {}
+    for rec in records:
+        if rec.feature in CDS_FEATURES and rec.transcript:
+            groups.setdefault((rec.chrom, rec.transcript), []).append(rec)
+
+    cds_bed: List[Interval] = []
+    used_transcripts = set()
+    for (chrom, tx), recs in sorted(groups.items()):
+        if not tx.startswith(tuple(transcript_prefixes)):
+            continue
+        if not chrom.startswith(tuple(chrom_prefixes)):
+            continue
+        used_transcripts.add(tx)
+        start = max(min(r.start for r in recs) - 1 - flank, 0)
+        end = max(r.end for r in recs) + flank
+        gene = recs[0].gene
+        cds_bed.append(Interval(chrom, start, end, f"{gene}-{tx}"))
+
+    notcovered_bed = subtract(gene_bed, cds_bed)
+
+    genes_with_cds = {recs[0].gene for (chrom, tx), recs in groups.items() if tx in used_transcripts}
+    genes_without_nm = sorted(gene for gene in found if gene not in genes_with_cds)
+
+    return PanelBuild(
+        genes=genes,
+        missing_genes=missing,
+        genes_without_nm=genes_without_nm,
+        gene_bed=gene_bed,
+        cds_bed=cds_bed,
+        notcovered_bed=notcovered_bed,
+        panel_gtf_lines=panel_gtf_lines,
+        n_transcripts=len(used_transcripts),
+    )
+
+
+def write_panel_outputs(
+    build: PanelBuild,
+    outdir,
+    chrom_map: Dict[str, str],
+    prefix: str = "panels",
+    flank: int = 50,
+) -> dict:
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    with open(outdir / f"{prefix}.gtf", "w") as handle:
+        handle.writelines(build.panel_gtf_lines)
+
+    stats = {
+        "genes": len(build.genes),
+        "missing_genes": len(build.missing_genes),
+        "transcripts": build.n_transcripts,
+        "gene_intervals": write_bed(outdir / f"{prefix}.bed", rename(build.gene_bed, chrom_map)),
+        "cds_intervals": write_bed(
+            outdir / f"{prefix}.cds_flank{flank}.bed", rename(build.cds_bed, chrom_map)
+        ),
+        "notcovered_intervals": write_bed(
+            outdir / f"{prefix}.notcovered.bed", rename(build.notcovered_bed, chrom_map)
+        ),
+    }
+    stats["notcovered_bases"] = sum(
+        iv.end - iv.start for iv in rename(build.notcovered_bed, chrom_map)
+    )
+
+    (outdir / f"{prefix}.missing_genes.txt").write_text(
+        "".join(g + "\n" for g in build.missing_genes)
+    )
+    (outdir / f"{prefix}.genes_without_nm.txt").write_text(
+        "".join(g + "\n" for g in build.genes_without_nm)
+    )
+    write_chrom_map(outdir / f"{prefix}.chrom_map.tsv", chrom_map)
+    return stats
+
+
+def run_clinvar(
+    clinvar_path,
+    notcovered_bed_path,
+    gene_bed_path,
+    chrom_map: Dict[str, str],
+    min_stars: int = 2,
+    include_likely: bool = True,
+) -> Tuple[List[Tuple[ClinvarVariant, str]], int]:
+    index = IntervalIndex(read_bed(notcovered_bed_path))
+    gene_index = IntervalIndex(read_bed(gene_bed_path))
+
+    patho: List[Tuple[ClinvarVariant, str]] = []
+    total = 0
+    for variant in iter_clinvar_vcf(clinvar_path):
+        total += 1
+        if not is_reported(variant, min_stars=min_stars, include_likely=include_likely):
+            continue
+        chrom = chrom_map.get(variant.chrom, variant.chrom)
+        start = variant.pos - 1
+        end = start + max(len(variant.ref), 1)
+        if index.contains(chrom, start, end):
+            hit = gene_index.first_overlapping(chrom, start, end)
+            gene = hit.name if hit else "."
+            patho.append((variant, gene))
+    return patho, total
+
+
+def write_clinvar_outputs(
+    clinvar_path,
+    patho: List[Tuple[ClinvarVariant, str]],
+    cds_bed: List[Interval],
+    outdir,
+    chrom_map: Dict[str, str],
+    prefix: str = "panels",
+) -> dict:
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+
+    keys = {variant.key for variant, _ in patho}
+    with open_text(clinvar_path) as src, open(outdir / f"{prefix}.notcovered.clinvar.patho.vcf", "w") as dst:
+        for line in src:
+            if line.startswith("#"):
+                dst.write(line)
+                continue
+            fields = line.split("\t", 5)
+            if len(fields) >= 5 and (fields[0], int(fields[1]), fields[3], tuple(fields[4].split(","))) in keys:
+                dst.write(line)
+
+    final_bed = list(rename(cds_bed, chrom_map))
+    for variant, _ in patho:
+        chrom = chrom_map.get(variant.chrom, variant.chrom)
+        label = variant.rsid if variant.rsid != "." else str(variant.pos)
+        final_bed.append(Interval(chrom, variant.pos - 1, variant.pos - 1 + max(len(variant.ref), 1), f"Clinvar:{label}"))
+    n_bed = write_bed(outdir / f"{prefix}.clinvar.bed", final_bed)
+
+    with open(outdir / f"{prefix}.report.tsv", "w") as handle:
+        handle.write("gene\tchrom\tpos\trs\tref\talt\tclnsig\tstars\n")
+        for variant, gene in sorted(patho, key=lambda item: (item[0].chrom, item[0].pos)):
+            handle.write(
+                f"{gene}\t{chrom_map.get(variant.chrom, variant.chrom)}\t{variant.pos}\t"
+                f"{variant.rsid}\t{variant.ref}\t{','.join(variant.alts)}\t"
+                f"{variant.info.get('CLNSIG', '')}\t{variant.stars()}\n"
+            )
+
+    return {"clinvar_variants": len(patho), "final_bed_intervals": n_bed}
+
+
+def load_chrom_map(outdir, prefix: str = "panels") -> Dict[str, str]:
+    return read_chrom_map(Path(outdir) / f"{prefix}.chrom_map.tsv")

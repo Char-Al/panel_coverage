@@ -1,0 +1,13 @@
+NC_000017.11	RefSeq	gene	43044295	43125482	.	-	.	gene_id "BRCA1"; transcript_id "NM_007294.4"; db_xref "GeneID:672"; gbkey "Gene"; gene "BRCA1";
+NC_000017.11	RefSeq	mRNA	43044295	43125482	.	-	.	gene_id "BRCA1"; transcript_id "NM_007294.4"; db_xref "GeneID:672"; gbkey "mRNA"; gene "BRCA1"; product "breast cancer 1";
+NC_000017.11	RefSeq	exon	43044295	43044300	.	-	.	gene_id "BRCA1"; transcript_id "NM_007294.4"; db_xref "GeneID:672"; gbkey "mRNA"; gene "BRCA1"; exon_number "1";
+NC_000017.11	RefSeq	CDS	43044295	43044300	.	-	0	gene_id "BRCA1"; transcript_id "NM_007294.4"; db_xref "GeneID:672"; gbkey "CDS"; gene "BRCA1"; product "breast cancer 1"; exon_number "1";
+NC_000017.11	RefSeq	start_codon	43044300	43044300	.	-	0	gene_id "BRCA1"; transcript_id "NM_007294.4"; db_xref "GeneID:672"; gbkey "CDS"; gene "BRCA1"; exon_number "1";
+NC_000017.11	RefSeq	CDS	43110000	43110500	.	-	1	gene_id "BRCA1"; transcript_id "NM_007294.4"; db_xref "GeneID:672"; gbkey "CDS"; gene "BRCA1"; product "breast cancer 1"; exon_number "2";
+NC_000017.11	RefSeq	stop_codon	43110498	43110498	.	-	0	gene_id "BRCA1"; transcript_id "NM_007294.4"; db_xref "GeneID:672"; gbkey "CDS"; gene "BRCA1"; exon_number "2";
+NC_000017.11	RefSeq	gene	7668421	7687490	.	+	.	gene_id "TP53"; transcript_id "NM_000546.6"; db_xref "GeneID:7157"; gbkey "Gene"; gene "TP53";
+NC_000017.11	RefSeq	CDS	7668421	7668500	.	+	0	gene_id "TP53"; transcript_id "NM_000546.6"; db_xref "GeneID:7157"; gbkey "CDS"; gene "TP53"; product "tumor protein p53"; exon_number "1";
+NC_000017.11	RefSeq	CDS	7687360	7687490	.	+	0	gene_id "TP53"; transcript_id "NM_000546.6"; db_xref "GeneID:7157"; gbkey "CDS"; gene "TP53"; product "tumor protein p53"; exon_number "10";
+NC_000017.11	RefSeq	gene	7687500	7687900	.	+	.	gene_id "TP53"; transcript_id "XM_017001234.1"; db_xref "GeneID:7157"; gbkey "Gene"; gene "TP53";
+NC_000017.11	RefSeq	CDS	7687500	7687900	.	+	0	gene_id "TP53"; transcript_id "XM_017001234.1"; db_xref "GeneID:7157"; gbkey "CDS"; gene "TP53"; product "tumor protein p53 isoform X1";
+NW_009646201.1	RefSeq	gene	1000	2000	.	+	.	gene_id "MIR21"; transcript_id "NR_029645.1"; db_xref "GeneID:406991"; gbkey "ncRNA"; gene "MIR21";
