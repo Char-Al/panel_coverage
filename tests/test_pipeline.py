@@ -16,26 +16,62 @@ class TestClinvarFilter(unittest.TestCase):
         info = parse_info(f"CLNSIG={clnsig};CLNREVSTAT={clnrevstat}")
         return ClinvarVariant("17", 100, "rs1", "A", ["G"], info, "line\n")
 
+    def test_stars_from_clnrevstat_text(self):
+        self.assertEqual(self.make("Pathogenic", "no_assertion_criteria_provided").stars(), 0)
+        self.assertEqual(self.make("Pathogenic", "criteria_provided,_single_submitter").stars(), 1)
+        self.assertEqual(
+            self.make("Pathogenic", "criteria_provided,_multiple_submitters,_no_conflicts").stars(), 2
+        )
+        self.assertEqual(self.make("Pathogenic", "reviewed_by_expert_panel").stars(), 3)
+        self.assertEqual(self.make("Pathogenic", "practice_guideline").stars(), 4)
+
+    def test_stars_multiple_statuses_takes_max(self):
+        variant = self.make(
+            "Pathogenic",
+            "criteria_provided,_single_submitter|criteria_provided,_multiple_submitters,_no_conflicts",
+        )
+        self.assertEqual(variant.stars(), 2)
+
+    def test_stars_literal_fallback(self):
+        self.assertEqual(self.make("Pathogenic", "criteria_provided,_single_submitter|★★").stars(), 2)
+
+    def test_unknown_review_status_zero_stars(self):
+        self.assertEqual(self.make("Pathogenic", "criteria_provided,_conflicting_classification").stars(), 0)
+
     def test_pathogenic_two_stars(self):
-        self.assertTrue(is_reported(self.make("Pathogenic", "criteria_provided,_multiple_submitters|★★")))
+        self.assertTrue(
+            is_reported(self.make("Pathogenic", "criteria_provided,_multiple_submitters,_no_conflicts"))
+        )
 
     def test_likely_pathogenic_two_stars(self):
-        self.assertTrue(is_reported(self.make("Likely_pathogenic", "★★")))
+        self.assertTrue(is_reported(self.make("Likely_pathogenic", "criteria_provided,_multiple_submitters,_no_conflicts")))
 
     def test_combined_clnsig(self):
-        self.assertTrue(is_reported(self.make("Pathogenic/Likely_pathogenic", "reviewed_by_expert_panel|★★")))
+        self.assertTrue(is_reported(self.make("Pathogenic/Likely_pathogenic", "reviewed_by_expert_panel")))
 
     def test_low_penetrance_modifier(self):
-        self.assertTrue(is_reported(self.make("Pathogenic,low_penetrance", "★★")))
+        self.assertTrue(is_reported(self.make("Pathogenic,low_penetrance", "criteria_provided,_multiple_submitters,_no_conflicts")))
 
     def test_one_star_excluded(self):
-        self.assertFalse(is_reported(self.make("Pathogenic", "criteria_provided,_single_submitter|★")))
+        self.assertFalse(is_reported(self.make("Pathogenic", "criteria_provided,_single_submitter")))
+
+    def test_no_assertion_excluded(self):
+        self.assertFalse(is_reported(self.make("Pathogenic", "no_assertion_criteria_provided")))
 
     def test_conflicting_excluded(self):
-        self.assertFalse(is_reported(self.make("Conflicting_classifications_of_pathogenicity", "★★")))
+        self.assertFalse(
+            is_reported(
+                self.make(
+                    "Conflicting_classifications_of_pathogenicity",
+                    "criteria_provided,_conflicting_classification|criteria_provided,_multiple_submitters,_no_conflicts",
+                )
+            )
+        )
 
     def test_exclude_likely(self):
-        self.assertFalse(is_reported(self.make("Likely_pathogenic", "★★"), include_likely=False))
+        self.assertFalse(
+            is_reported(self.make("Likely_pathogenic", "criteria_provided,_multiple_submitters,_no_conflicts"), include_likely=False)
+        )
 
 
 class TestGtf(unittest.TestCase):

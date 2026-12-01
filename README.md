@@ -118,6 +118,12 @@ python -m unittest discover tests -v
   la conversion est faite en interne (plus besoin de renommer à la main, et
   l'intersection ClinVar/non-couvert ne peut plus échouer silencieusement).
 - Filtrage ClinVar : `CLNSIG` contient `Pathogenic` et/ou `Likely_pathogenic`
-  (les entrées `Conflicting...` sont exclues) et `CLNREVSTAT` comporte
-  au moins `--min-stars` étoiles.
+  (les entrées `Conflicting...` sont exclues) et le nombre d'étoiles est déduit
+  du champ `CLNREVSTAT` (textuel dans le VCF officiel) via la table officielle :
+  `no_assertion_provided`/`no_assertion_criteria_provided` = 0★,
+  `criteria_provided,_single_submitter` = 1★,
+  `criteria_provided,_multiple_submitters,_no_conflicts` = 2★,
+  `reviewed_by_expert_panel` = 3★, `practice_guideline` = 4★. En cas de statuts
+  multiples (séparés par `|`), c'est le maximum qui est retenu. Les `★` littéraux,
+  si présents, restent supportés en repli.
 - Les gènes de la liste absents du GTF sont signalés (`panels.missing_genes.txt`).

@@ -6,7 +6,14 @@ import gzip
 from dataclasses import dataclass
 from typing import Dict, Iterator, List
 
-PATHOGENIC_TERMS = {"pathogenic", "likely_pathogenic"}
+REVIEW_STATUS_STARS = {
+    "no_assertion_provided": 0,
+    "no_assertion_criteria_provided": 0,
+    "criteria_provided,_single_submitter": 1,
+    "criteria_provided,_multiple_submitters,_no_conflicts": 2,
+    "reviewed_by_expert_panel": 3,
+    "practice_guideline": 4,
+}
 
 
 def open_text(path):
@@ -35,7 +42,15 @@ class ClinvarVariant:
         return tokens
 
     def stars(self) -> int:
-        return self.info.get("CLNREVSTAT", "").count("★")
+        """Nombre d'étoiles ClinVar déduit de CLNREVSTAT (statut textuel, ou ★ littéraux)."""
+        raw = self.info.get("CLNREVSTAT", "")
+        levels = []
+        for entry in raw.split("|"):
+            normalized = entry.strip().lower().replace(" ", "_")
+            if normalized in REVIEW_STATUS_STARS:
+                levels.append(REVIEW_STATUS_STARS[normalized])
+        text_stars = max(levels) if levels else 0
+        return max(text_stars, raw.count("★"))
 
     @property
     def key(self):
