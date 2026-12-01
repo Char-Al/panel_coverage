@@ -83,28 +83,57 @@ class TestPanel(unittest.TestCase):
         )
         self.assertEqual(sum(iv.end - iv.start for iv in build.notcovered_bed), 100651)
 
-    def test_build_panel_multiple_features(self):
+    def test_build_panel_cds_and_exon_no_duplicate_regions(self):
+        build = build_panel(
+            EXAMPLES / "panels.genelist",
+            EXAMPLES / "genomic.gtf",
+            flank=50,
+            features=("CDS", "exon"),
+        )
+        self.assertEqual(
+            {(iv.chrom, iv.start, iv.end, iv.name) for iv in build.feature_bed},
+            {
+                ("NC_000017.11", 43044244, 43044350, "BRCA1-NM_007294.4-CDS-1,BRCA1-NM_007294.4-exon-1"),
+                ("NC_000017.11", 43109949, 43110550, "BRCA1-NM_007294.4-CDS-2"),
+                ("NC_000017.11", 7668370, 7668550, "TP53-NM_000546.6-CDS-1"),
+                ("NC_000017.11", 7687309, 7687540, "TP53-NM_000546.6-CDS-10"),
+            },
+        )
+
+    def test_build_panel_multiple_features_merges_overlaps(self):
         build = build_panel(
             EXAMPLES / "panels.genelist",
             EXAMPLES / "genomic.gtf",
             flank=50,
             features=("CDS", "start_codon", "stop_codon"),
         )
-        names = {iv.name for iv in build.feature_bed}
-        self.assertIn("BRCA1-NM_007294.4-start_codon-1", names)
-        self.assertIn("BRCA1-NM_007294.4-stop_codon-2", names)
-        self.assertIn("TP53-NM_000546.6-CDS-10", names)
+        features = {(iv.chrom, iv.start, iv.end, iv.name) for iv in build.feature_bed}
+        self.assertIn(
+            ("NC_000017.11", 43044244, 43044350, "BRCA1-NM_007294.4-CDS-1,BRCA1-NM_007294.4-start_codon-1"),
+            features,
+        )
+        self.assertIn(
+            ("NC_000017.11", 43109949, 43110550, "BRCA1-NM_007294.4-CDS-2,BRCA1-NM_007294.4-stop_codon-2"),
+            features,
+        )
+        self.assertIn(("NC_000017.11", 7668370, 7668550, "TP53-NM_000546.6-CDS-1"), features)
 
-    def test_build_panel_all_features(self):
+    def test_build_panel_all_features_no_overlap(self):
         build = build_panel(
             EXAMPLES / "panels.genelist",
             EXAMPLES / "genomic.gtf",
             flank=50,
             features=(),
         )
-        names = {iv.name for iv in build.feature_bed}
-        self.assertIn("BRCA1-NM_007294.4-exon-1", names)
-        self.assertIn("BRCA1-NM_007294.4-mRNA-na", names)
+        brca1 = [iv for iv in build.feature_bed if "BRCA1" in iv.name]
+        self.assertEqual(len(brca1), 1)
+        self.assertEqual((brca1[0].start, brca1[0].end), (43044244, 43125532))
+        self.assertIn("BRCA1-NM_007294.4-mRNA-na", brca1[0].name.split(","))
+
+        ordered = sorted(build.feature_bed, key=lambda iv: (iv.chrom, iv.start, iv.end))
+        for prev, curr in zip(ordered, ordered[1:]):
+            if prev.chrom == curr.chrom:
+                self.assertGreaterEqual(curr.start, prev.end)
 
     def test_clinvar_end_to_end(self):
         chrom_map = read_assembly_report(EXAMPLES / "GRCh38_latest_assembly_report.txt")

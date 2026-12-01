@@ -103,11 +103,16 @@ python -m unittest discover tests -v
   `GENE-transcrit-feature-exon_number` (ex. `BRCA1-NM_007294.4-CDS-1`), limité
   aux transcripts `--transcript-prefix` sur les chromosomes `--chrom-prefix`.
   Le flank est appliqué exactement (±N bp, 0-based half-open).
+- Fusion anti-doublons : les intervalles features chevauchants ou contigus sont
+  fusionnés (sémantique `bedtools merge -c 4 -o collapse`, implémentée en Python
+  pur, sans dépendance BEDTools) et leurs noms sont concaténés, triés et
+  dédupliqués, séparés par des virgules. Exemple avec `--features CDS,exon` :
+  `17  43044244  43044350  BRCA1-NM_007294.4-CDS-1,BRCA1-NM_007294.4-exon-1`.
 - Non couvert : `panels.notcovered.bed` = intervalles des gènes (features `gene`)
-  moins les intervalles features. Contrairement à l'ancien `groupBy` (1 intervalle
-  min→max par transcript), les introns entre CDS sont maintenant considérés
-  comme non couverts : c'est plus précis pour identifier les positions ClinVar
-  réellement hors design.
+  moins les intervalles features fusionnés. Contrairement à l'ancien `groupBy`
+  (1 intervalle min→max par transcript), les introns entre CDS sont maintenant
+  considérés comme non couverts : c'est plus précis pour identifier les positions
+  ClinVar réellement hors design.
 - Chromosomes : les BED sont écrits avec les noms du rapport d'assemblage
   (colonne `Sequence-Name`, ex. `17`). ClinVar utilise les accessions `NC_...` :
   la conversion est faite en interne (plus besoin de renommer à la main, et

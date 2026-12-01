@@ -25,6 +25,22 @@ def merge(intervals: Iterable[Interval]) -> List[Interval]:
     return merged
 
 
+def merge_with_names(intervals: Iterable[Interval]) -> List[Interval]:
+    """Fusionne les intervalles chevauchants ou contigus et concatène leurs noms (triés, uniques)."""
+    merged: List[Interval] = []
+    names_acc: List[List[str]] = []
+    for iv in sorted(intervals, key=lambda i: (i.chrom, i.start, i.end)):
+        if merged and iv.chrom == merged[-1].chrom and iv.start <= merged[-1].end:
+            merged[-1].end = max(merged[-1].end, iv.end)
+            names_acc[-1].append(iv.name)
+        else:
+            merged.append(Interval(iv.chrom, iv.start, iv.end, iv.name))
+            names_acc.append([iv.name])
+    for iv, names in zip(merged, names_acc):
+        iv.name = ",".join(sorted({name for name in names if name}))
+    return merged
+
+
 def subtract(a: Iterable[Interval], b: Iterable[Interval]) -> List[Interval]:
     blocked: Dict[str, List[Interval]] = {}
     for iv in merge(b):

@@ -9,7 +9,7 @@ from typing import Dict, List, Sequence, Tuple
 from .assembly import read_chrom_map, write_chrom_map
 from .clinvar import ClinvarVariant, is_reported, iter_clinvar_vcf, open_text
 from .gtf import filter_gtf_by_genes, iter_gtf, read_gene_list
-from .interval import Interval, IntervalIndex, read_bed, rename, subtract, write_bed
+from .interval import Interval, IntervalIndex, merge_with_names, read_bed, rename, subtract, write_bed
 
 
 @dataclass
@@ -59,7 +59,7 @@ def build_panel(
         if rec.transcript:
             groups.setdefault((rec.chrom, rec.transcript), []).append(rec)
 
-    feature_bed: List[Interval] = []
+    intervals: List[Interval] = []
     used_transcripts = set()
     for (chrom, tx), recs in sorted(groups.items()):
         if not tx.startswith(tuple(transcript_prefixes)):
@@ -72,8 +72,9 @@ def build_panel(
             start = max(rec.start - 1 - flank, 0)
             end = rec.end + flank
             exon = rec.attributes.get("exon_number", "na")
-            feature_bed.append(Interval(chrom, start, end, f"{gene}-{tx}-{rec.feature}-{exon}"))
+            intervals.append(Interval(chrom, start, end, f"{gene}-{tx}-{rec.feature}-{exon}"))
 
+    feature_bed = merge_with_names(intervals)
     notcovered_bed = subtract(gene_bed, feature_bed)
 
     genes_with_features = {recs[0].gene for (chrom, tx), recs in groups.items() if tx in used_transcripts}
