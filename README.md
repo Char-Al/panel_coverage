@@ -61,8 +61,8 @@ python -m panel_coverage clinvar --clinvar inputs/clinvar.vcf.gz --panel-dir res
 Options utiles : `--flank 50` (bases autour des features), `--features CDS,start_codon,stop_codon`
 (champs `feature` du GTF à retenir ; défaut : `CDS` ; plusieurs valeurs possibles ; vide = tous),
 `--min-stars 2`, `--no-likely-pathogenic`, `--min-size`/`--max-size` (taille des altérations ClinVar
-en pb, voir ci-dessous), `--ucsc-names` (chromosomes `chr1` au lieu de `1`),
-`--transcript-prefix NM_,NR_`.
+en pb, voir ci-dessous), `--pad` (padding autour des positions ClinVar, voir ci-dessous),
+`--ucsc-names` (chromosomes `chr1` au lieu de `1`), `--transcript-prefix NM_,NR_`.
 
 Test rapide sans données réelles :
 
@@ -124,6 +124,10 @@ python -m unittest discover tests -v
   `<DEL>`...), la valeur absolue de `SVLEN` est utilisée quand elle est présente.
   Exemples : `--max-size 50` pour du short read (exclut les variants > 50 pb),
   `--min-size 2000` pour ne garder que les grands réarrangements (shallow WGS).
+- Padding ClinVar : `--pad N` étend chaque position ClinVar de N bases de part
+  et d'autre, à la fois pour le test de chevauchement avec `panels.notcovered.bed`
+  (un variant proche du bord du design est alors signalé) et pour l'intervalle
+  écrit dans `panels.clinvar.bed` (la zone à séquencer inclut le padding).
 - Filtrage ClinVar : `CLNSIG` contient `Pathogenic` et/ou `Likely_pathogenic`
   (les entrées `Conflicting...` sont exclues) et le nombre d'étoiles est déduit
   du champ `CLNREVSTAT` (textuel dans le VCF officiel) via la table officielle :

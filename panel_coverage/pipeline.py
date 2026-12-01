@@ -140,6 +140,7 @@ def run_clinvar(
     include_likely: bool = True,
     min_size: Optional[int] = None,
     max_size: Optional[int] = None,
+    clinvar_pad: int = 0,
 ) -> Tuple[List[Tuple[ClinvarVariant, str]], int, int]:
     index = IntervalIndex(read_bed(notcovered_bed_path))
     gene_index = IntervalIndex(read_bed(gene_bed_path))
@@ -158,8 +159,10 @@ def run_clinvar(
         if not is_reported(variant, min_stars=min_stars, include_likely=include_likely):
             continue
         chrom = chrom_map.get(variant.chrom, variant.chrom)
-        start = variant.pos - 1
-        end = start + max(len(variant.ref), 1)
+        raw_start = variant.pos - 1
+        raw_end = raw_start + max(len(variant.ref), 1)
+        start = max(raw_start - clinvar_pad, 0)
+        end = raw_end + clinvar_pad
         if index.contains(chrom, start, end):
             hit = gene_index.first_overlapping(chrom, start, end)
             gene = hit.name if hit else "."
@@ -174,6 +177,7 @@ def write_clinvar_outputs(
     outdir,
     chrom_map: Dict[str, str],
     prefix: str = "panels",
+    clinvar_pad: int = 0,
 ) -> dict:
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -192,7 +196,9 @@ def write_clinvar_outputs(
     for variant, _ in patho:
         chrom = chrom_map.get(variant.chrom, variant.chrom)
         label = variant.rsid if variant.rsid != "." else str(variant.pos)
-        final_bed.append(Interval(chrom, variant.pos - 1, variant.pos - 1 + max(len(variant.ref), 1), f"Clinvar:{label}"))
+        start = max(variant.pos - 1 - clinvar_pad, 0)
+        end = variant.pos - 1 + max(len(variant.ref), 1) + clinvar_pad
+        final_bed.append(Interval(chrom, start, end, f"Clinvar:{label}"))
     n_bed = write_bed(outdir / f"{prefix}.clinvar.bed", final_bed)
 
     with open(outdir / f"{prefix}.report.tsv", "w") as handle:

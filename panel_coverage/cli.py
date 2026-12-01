@@ -52,6 +52,12 @@ def _add_clinvar_args(parser: argparse.ArgumentParser, standalone: bool = True) 
         default=None,
         help="taille maximale de l'altération ClinVar en pb (ex. 50 en short read)",
     )
+    parser.add_argument(
+        "--pad",
+        type=int,
+        default=0,
+        help="bases ajoutées de part et d'autre des positions ClinVar (test de couverture + BED final)",
+    )
     parser.add_argument("--no-likely-pathogenic", action="store_true", help="exclure Likely_pathogenic")
     if standalone:
         parser.add_argument("--panel-dir", required=True, help="répertoire produit par la commande panel")
@@ -105,9 +111,11 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
         include_likely=not args.no_likely_pathogenic,
         min_size=args.min_size,
         max_size=args.max_size,
+        clinvar_pad=args.pad,
     )
     stats = write_clinvar_outputs(
-        args.clinvar, patho, read_bed(features_bed), outdir, chrom_map, prefix=args.prefix
+        args.clinvar, patho, read_bed(features_bed), outdir, chrom_map, prefix=args.prefix,
+        clinvar_pad=args.pad,
     )
 
     print(f"Variants ClinVar parcourus                    : {total}")
@@ -118,6 +126,8 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
             f"max={args.max_size if args.max_size is not None else '-'}"
         )
         print(f"Variants exclus par le filtre de taille       : {excluded_by_size}")
+    if args.pad:
+        print(f"Padding ClinVar (pb)                          : {args.pad}")
     print(f"Variants Patho/LP (>= {args.min_stars} étoiles) non couverts : {stats['clinvar_variants']}")
     print(f"  -> {outdir / f'{args.prefix}.notcovered.clinvar.patho.vcf'}")
     print(f"  -> {outdir / f'{args.prefix}.report.tsv'}")
