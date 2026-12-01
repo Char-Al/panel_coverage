@@ -53,18 +53,20 @@ class TestGtf(unittest.TestCase):
 
 
 class TestPanel(unittest.TestCase):
-    def test_build_panel(self):
+    def test_build_panel_default_features_cds(self):
         build = build_panel(EXAMPLES / "panels.genelist", EXAMPLES / "genomic.gtf", flank=50)
 
         self.assertEqual(build.missing_genes, ["FAKEGENE"])
         self.assertEqual(build.n_transcripts, 2)
 
-        cds = {(iv.chrom, iv.start, iv.end, iv.name) for iv in build.cds_bed}
+        features = {(iv.chrom, iv.start, iv.end, iv.name) for iv in build.feature_bed}
         self.assertEqual(
-            cds,
+            features,
             {
-                ("NC_000017.11", 43044244, 43110550, "BRCA1-NM_007294.4"),
-                ("NC_000017.11", 7668370, 7687540, "TP53-NM_000546.6"),
+                ("NC_000017.11", 43044244, 43044350, "BRCA1-NM_007294.4-CDS-1"),
+                ("NC_000017.11", 43109949, 43110550, "BRCA1-NM_007294.4-CDS-2"),
+                ("NC_000017.11", 7668370, 7668550, "TP53-NM_000546.6-CDS-1"),
+                ("NC_000017.11", 7687309, 7687540, "TP53-NM_000546.6-CDS-10"),
             },
         )
 
@@ -72,12 +74,37 @@ class TestPanel(unittest.TestCase):
         self.assertEqual(
             nc,
             {
+                ("NC_000017.11", 43044350, 43109949, "BRCA1"),
                 ("NC_000017.11", 43110550, 43125482, "BRCA1"),
+                ("NC_000017.11", 7668550, 7687309, "TP53"),
                 ("NC_000017.11", 7687540, 7687900, "TP53"),
                 ("NW_009646201.1", 999, 2000, "MIR21"),
             },
         )
-        self.assertEqual(sum(iv.end - iv.start for iv in build.notcovered_bed), 16293)
+        self.assertEqual(sum(iv.end - iv.start for iv in build.notcovered_bed), 100651)
+
+    def test_build_panel_multiple_features(self):
+        build = build_panel(
+            EXAMPLES / "panels.genelist",
+            EXAMPLES / "genomic.gtf",
+            flank=50,
+            features=("CDS", "start_codon", "stop_codon"),
+        )
+        names = {iv.name for iv in build.feature_bed}
+        self.assertIn("BRCA1-NM_007294.4-start_codon-1", names)
+        self.assertIn("BRCA1-NM_007294.4-stop_codon-2", names)
+        self.assertIn("TP53-NM_000546.6-CDS-10", names)
+
+    def test_build_panel_all_features(self):
+        build = build_panel(
+            EXAMPLES / "panels.genelist",
+            EXAMPLES / "genomic.gtf",
+            flank=50,
+            features=(),
+        )
+        names = {iv.name for iv in build.feature_bed}
+        self.assertIn("BRCA1-NM_007294.4-exon-1", names)
+        self.assertIn("BRCA1-NM_007294.4-mRNA-na", names)
 
     def test_clinvar_end_to_end(self):
         chrom_map = read_assembly_report(EXAMPLES / "GRCh38_latest_assembly_report.txt")

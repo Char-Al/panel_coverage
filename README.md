@@ -58,8 +58,9 @@ python -m panel_coverage panel  --genelist inputs/panels.genelist --gtf inputs/.
 python -m panel_coverage clinvar --clinvar inputs/clinvar.vcf.gz --panel-dir results
 ```
 
-Options utiles : `--flank 50` (bases autour des CDS), `--min-stars 2`,
-`--no-likely-pathogenic`, `--ucsc-names` (chromosomes `chr1` au lieu de `1`),
+Options utiles : `--flank 50` (bases autour des features), `--features CDS,start_codon,stop_codon`
+(champs `feature` du GTF à retenir ; défaut : `CDS` ; plusieurs valeurs possibles ; vide = tous),
+`--min-stars 2`, `--no-likely-pathogenic`, `--ucsc-names` (chromosomes `chr1` au lieu de `1`),
 `--transcript-prefix NM_,NR_`.
 
 Test rapide sans données réelles :
@@ -85,20 +86,28 @@ python -m unittest discover tests -v
 |---|---|
 | `results/panels.gtf` | `refseq.panels.gtf` |
 | `results/panels.bed` | `panels.bed` (gènes entiers, chromosomes renommés) |
-| `results/panels.cds_flank50.bed` | `panels.CDS+-50.bed` (1 intervalle par transcript NM sur chromosome NC_) |
+| `results/panels.features_flank50.bed` | `panels.CDS+-50.bed` (1 intervalle par enregistrement du GTF, nommé `GENE-transcrit-feature-exon`) |
 | `results/panels.notcovered.bed` | `panels.notcovered.bed` |
 | `results/panels.notcovered.clinvar.patho.vcf` | `panels.notcovered.clinvar.patho.vcf` |
 | `results/panels.clinvar.bed` | `panels.CDS+-50.clinvar.bed` |
 | `results/panels.report.tsv` | nouvelle : récapitulatif gène/variant/signification/étoiles |
 | `results/panels.missing_genes.txt` | nouvelle : gènes du panel introuvables dans le GTF |
-| `results/panels.genes_without_nm.txt` | nouvelle : gènes du panel sans transcript NM |
+| `results/panels.genes_without_features.txt` | nouvelle : gènes du panel sans transcript retenu pour les features choisies |
 
 ## Points de comportement
 
-- CDS±flank : comme dans le pipeline d'origine, un seul intervalle par transcript,
-  étendu de la position minimale à la position maximale des CDS/start/stop codons
-  (les introns d'un transcript restent donc « couverts »). Le flank est appliqué
-  exactement (±N bp, 0-based half-open).
+- Features±flank : `--features` choisit les valeurs du champ `feature` du GTF à
+  retenir (défaut : `CDS` ; plusieurs valeurs séparées par des virgules, ex.
+  `CDS,start_codon,stop_codon` ; `--features ""` = tous les features). Chaque
+  enregistrement produit un intervalle `start-flank`, `end+flank` nommé
+  `GENE-transcrit-feature-exon_number` (ex. `BRCA1-NM_007294.4-CDS-1`), limité
+  aux transcripts `--transcript-prefix` sur les chromosomes `--chrom-prefix`.
+  Le flank est appliqué exactement (±N bp, 0-based half-open).
+- Non couvert : `panels.notcovered.bed` = intervalles des gènes (features `gene`)
+  moins les intervalles features. Contrairement à l'ancien `groupBy` (1 intervalle
+  min→max par transcript), les introns entre CDS sont maintenant considérés
+  comme non couverts : c'est plus précis pour identifier les positions ClinVar
+  réellement hors design.
 - Chromosomes : les BED sont écrits avec les noms du rapport d'assemblage
   (colonne `Sequence-Name`, ex. `17`). ClinVar utilise les accessions `NC_...` :
   la conversion est faite en interne (plus besoin de renommer à la main, et

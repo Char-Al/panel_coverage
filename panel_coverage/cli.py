@@ -21,7 +21,15 @@ def _add_panel_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--genelist", required=True, help="liste de gènes (1 par ligne)")
     parser.add_argument("--gtf", required=True, help="GTF RefSeq (genomic.gtf)")
     parser.add_argument("--assembly-report", required=True, help="GRCh38_latest_assembly_report.txt")
-    parser.add_argument("--flank", type=int, default=50, help="bases ajoutées autour des CDS (défaut : 50)")
+    parser.add_argument("--flank", type=int, default=50, help="bases ajoutées autour des features (défaut : 50)")
+    parser.add_argument(
+        "--features",
+        default="CDS",
+        help=(
+            "champs feature du GTF à retenir, séparés par des virgules "
+            "(ex. CDS,start_codon,stop_codon ; défaut : CDS ; vide = tous les features)"
+        ),
+    )
     parser.add_argument("--transcript-prefix", default="NM_", help="préfixes de transcripts valides, séparés par des virgules (défaut : NM_)")
     parser.add_argument("--chrom-prefix", default="NC_", help="préfixes de chromosomes retenus pour les CDS, séparés par des virgules (défaut : NC_)")
     parser.add_argument("--ucsc-names", action="store_true", help="utiliser les noms UCSC (chr1) au lieu de Sequence-Name (1)")
@@ -45,8 +53,9 @@ def cmd_panel(args: argparse.Namespace) -> int:
         args.genelist,
         args.gtf,
         flank=args.flank,
-        transcript_prefixes=tuple(args.transcript_prefix.split(",")),
-        chrom_prefixes=tuple(args.chrom_prefix.split(",")),
+        features=tuple(f for f in args.features.split(",") if f),
+        transcript_prefixes=tuple(p for p in args.transcript_prefix.split(",") if p),
+        chrom_prefixes=tuple(p for p in args.chrom_prefix.split(",") if p),
     )
     stats = write_panel_outputs(build, args.outdir, chrom_map, prefix=args.prefix, flank=args.flank)
 
@@ -55,10 +64,10 @@ def cmd_panel(args: argparse.Namespace) -> int:
     print(f"Gènes absents du GTF     : {stats['missing_genes']}")
     if build.missing_genes:
         print(f"  -> {', '.join(build.missing_genes)} (voir {args.prefix}.missing_genes.txt)")
-    if build.genes_without_nm:
-        print(f"Gènes sans transcript NM : {', '.join(build.genes_without_nm)}")
+    if build.genes_without_feature_transcript:
+        print(f"Gènes sans transcript retenu : {', '.join(build.genes_without_feature_transcript)}")
     print(f"Intervalles gènes        : {stats['gene_intervals']} ({args.prefix}.bed)")
-    print(f"Intervalles CDS+flank    : {stats['cds_intervals']} ({args.prefix}.cds_flank{args.flank}.bed)")
+    print(f"Intervalles features     : {stats['feature_intervals']} ({args.prefix}.features_flank{args.flank}.bed)")
     print(
         f"Intervalles non couverts : {stats['notcovered_intervals']} "
         f"({stats['notcovered_bases']} bp) ({args.prefix}.notcovered.bed)"
@@ -73,7 +82,7 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
 
     notcovered = Path(args.panel_dir) / f"{args.prefix}.notcovered.bed"
     genes = Path(args.panel_dir) / f"{args.prefix}.bed"
-    cds = Path(args.panel_dir) / f"{args.prefix}.cds_flank{flank}.bed"
+    features_bed = Path(args.panel_dir) / f"{args.prefix}.features_flank{flank}.bed"
 
     patho, total = run_clinvar(
         args.clinvar,
@@ -84,7 +93,7 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
         include_likely=not args.no_likely_pathogenic,
     )
     stats = write_clinvar_outputs(
-        args.clinvar, patho, read_bed(cds), outdir, chrom_map, prefix=args.prefix
+        args.clinvar, patho, read_bed(features_bed), outdir, chrom_map, prefix=args.prefix
     )
 
     print(f"Variants ClinVar parcourus                    : {total}")
@@ -99,12 +108,12 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
 
 
 def _detect_flank(panel_dir, prefix: str) -> int:
-    for path in Path(panel_dir).glob(f"{prefix}.cds_flank*.bed"):
-        suffix = path.name[len(prefix) + len(".cds_flank") : -len(".bed")]
+    for path in Path(panel_dir).glob(f"{prefix}.features_flank*.bed"):
+        suffix = path.name[len(prefix) + len(".features_flank") : -len(".bed")]
         if suffix.isdigit():
             return int(suffix)
     raise FileNotFoundError(
-        f"Aucun fichier {prefix}.cds_flank*.bed trouvé dans {panel_dir} : lancez d'abord la commande panel"
+        f"Aucun fichier {prefix}.features_flank*.bed trouvé dans {panel_dir} : lancez d'abord la commande panel"
     )
 
 
