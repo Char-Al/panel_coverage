@@ -56,6 +56,23 @@ class ClinvarVariant:
     def key(self):
         return (self.chrom, self.pos, self.ref, tuple(self.alts))
 
+    def size(self) -> int:
+        """Taille de l'altération en pb : max(REF, ALT, |SVLEN| pour les ALT symboliques)."""
+        sizes = [len(self.ref)]
+        sv_sizes = []
+        svlen = self.info.get("SVLEN", "")
+        if svlen:
+            try:
+                sv_sizes = [abs(int(v)) for v in svlen.split(",") if v.strip()]
+            except ValueError:
+                sv_sizes = []
+        for alt in self.alts:
+            if alt.startswith("<"):
+                sizes.extend(sv_sizes)
+            elif alt not in {".", ""}:
+                sizes.append(len(alt))
+        return max(sizes) if sizes else 1
+
 
 def parse_info(field: str) -> Dict[str, str]:
     info: Dict[str, str] = {}

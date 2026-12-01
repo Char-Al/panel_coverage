@@ -60,7 +60,8 @@ python -m panel_coverage clinvar --clinvar inputs/clinvar.vcf.gz --panel-dir res
 
 Options utiles : `--flank 50` (bases autour des features), `--features CDS,start_codon,stop_codon`
 (champs `feature` du GTF à retenir ; défaut : `CDS` ; plusieurs valeurs possibles ; vide = tous),
-`--min-stars 2`, `--no-likely-pathogenic`, `--ucsc-names` (chromosomes `chr1` au lieu de `1`),
+`--min-stars 2`, `--no-likely-pathogenic`, `--min-size`/`--max-size` (taille des altérations ClinVar
+en pb, voir ci-dessous), `--ucsc-names` (chromosomes `chr1` au lieu de `1`),
 `--transcript-prefix NM_,NR_`.
 
 Test rapide sans données réelles :
@@ -117,6 +118,12 @@ python -m unittest discover tests -v
   (colonne `Sequence-Name`, ex. `17`). ClinVar utilise les accessions `NC_...` :
   la conversion est faite en interne (plus besoin de renommer à la main, et
   l'intersection ClinVar/non-couvert ne peut plus échouer silencieusement).
+- Taille des altérations ClinVar : les options `--min-size` et `--max-size` (en pb)
+  filtrent les variants selon la taille de l'altération, définie comme
+  `max(longueur de REF, longueur d'ALT)` ; pour les ALT symboliques (`<DUP>`,
+  `<DEL>`...), la valeur absolue de `SVLEN` est utilisée quand elle est présente.
+  Exemples : `--max-size 50` pour du short read (exclut les variants > 50 pb),
+  `--min-size 2000` pour ne garder que les grands réarrangements (shallow WGS).
 - Filtrage ClinVar : `CLNSIG` contient `Pathogenic` et/ou `Likely_pathogenic`
   (les entrées `Conflicting...` sont exclues) et le nombre d'étoiles est déduit
   du champ `CLNREVSTAT` (textuel dans le VCF officiel) via la table officielle :

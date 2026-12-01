@@ -40,6 +40,18 @@ def _add_panel_args(parser: argparse.ArgumentParser) -> None:
 def _add_clinvar_args(parser: argparse.ArgumentParser, standalone: bool = True) -> None:
     parser.add_argument("--clinvar", required=True, help="clinvar.vcf.gz (GRCh38)")
     parser.add_argument("--min-stars", type=int, default=2, help="nombre d'étoiles ClinVar minimum (défaut : 2)")
+    parser.add_argument(
+        "--min-size",
+        type=int,
+        default=None,
+        help="taille minimale de l'altération ClinVar en pb (ex. 2000 pour les grands réarrangements)",
+    )
+    parser.add_argument(
+        "--max-size",
+        type=int,
+        default=None,
+        help="taille maximale de l'altération ClinVar en pb (ex. 50 en short read)",
+    )
     parser.add_argument("--no-likely-pathogenic", action="store_true", help="exclure Likely_pathogenic")
     if standalone:
         parser.add_argument("--panel-dir", required=True, help="répertoire produit par la commande panel")
@@ -84,19 +96,28 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
     genes = Path(args.panel_dir) / f"{args.prefix}.bed"
     features_bed = Path(args.panel_dir) / f"{args.prefix}.features_flank{flank}.bed"
 
-    patho, total = run_clinvar(
+    patho, total, excluded_by_size = run_clinvar(
         args.clinvar,
         notcovered,
         genes,
         chrom_map,
         min_stars=args.min_stars,
         include_likely=not args.no_likely_pathogenic,
+        min_size=args.min_size,
+        max_size=args.max_size,
     )
     stats = write_clinvar_outputs(
         args.clinvar, patho, read_bed(features_bed), outdir, chrom_map, prefix=args.prefix
     )
 
     print(f"Variants ClinVar parcourus                    : {total}")
+    if args.min_size is not None or args.max_size is not None:
+        print(
+            f"Filtre de taille (pb)                         : "
+            f"min={args.min_size if args.min_size is not None else '-'} / "
+            f"max={args.max_size if args.max_size is not None else '-'}"
+        )
+        print(f"Variants exclus par le filtre de taille       : {excluded_by_size}")
     print(f"Variants Patho/LP (>= {args.min_stars} étoiles) non couverts : {stats['clinvar_variants']}")
     print(f"  -> {outdir / f'{args.prefix}.notcovered.clinvar.patho.vcf'}")
     print(f"  -> {outdir / f'{args.prefix}.report.tsv'}")

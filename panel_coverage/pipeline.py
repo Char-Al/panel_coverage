@@ -138,14 +138,23 @@ def run_clinvar(
     chrom_map: Dict[str, str],
     min_stars: int = 2,
     include_likely: bool = True,
-) -> Tuple[List[Tuple[ClinvarVariant, str]], int]:
+    min_size: Optional[int] = None,
+    max_size: Optional[int] = None,
+) -> Tuple[List[Tuple[ClinvarVariant, str]], int, int]:
     index = IntervalIndex(read_bed(notcovered_bed_path))
     gene_index = IntervalIndex(read_bed(gene_bed_path))
 
     patho: List[Tuple[ClinvarVariant, str]] = []
     total = 0
+    excluded_by_size = 0
     for variant in iter_clinvar_vcf(clinvar_path):
         total += 1
+        if min_size is not None and variant.size() < min_size:
+            excluded_by_size += 1
+            continue
+        if max_size is not None and variant.size() > max_size:
+            excluded_by_size += 1
+            continue
         if not is_reported(variant, min_stars=min_stars, include_likely=include_likely):
             continue
         chrom = chrom_map.get(variant.chrom, variant.chrom)
@@ -155,7 +164,7 @@ def run_clinvar(
             hit = gene_index.first_overlapping(chrom, start, end)
             gene = hit.name if hit else "."
             patho.append((variant, gene))
-    return patho, total
+    return patho, total, excluded_by_size
 
 
 def write_clinvar_outputs(

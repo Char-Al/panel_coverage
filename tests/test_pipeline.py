@@ -73,6 +73,34 @@ class TestClinvarFilter(unittest.TestCase):
             is_reported(self.make("Likely_pathogenic", "criteria_provided,_multiple_submitters,_no_conflicts"), include_likely=False)
         )
 
+    def test_size_snv(self):
+        self.assertEqual(self.make("Pathogenic", "reviewed_by_expert_panel").size(), 1)
+
+    def test_size_deletion(self):
+        info = parse_info("CLNSIG=Pathogenic;CLNREVSTAT=reviewed_by_expert_panel")
+        variant = ClinvarVariant("17", 100, "rs1", "A" * 101, ["A"], info, "line\n")
+        self.assertEqual(variant.size(), 101)
+
+    def test_size_insertion(self):
+        info = parse_info("CLNSIG=Pathogenic;CLNREVSTAT=reviewed_by_expert_panel")
+        variant = ClinvarVariant("17", 100, "rs1", "A", ["A" + "C" * 199], info, "line\n")
+        self.assertEqual(variant.size(), 200)
+
+    def test_size_symbolic_alt_with_svlen(self):
+        info = parse_info("CLNSIG=Pathogenic;CLNREVSTAT=reviewed_by_expert_panel;SVLEN=-3000")
+        variant = ClinvarVariant("17", 100, "rs1", "N", ["<DUP>"], info, "line\n")
+        self.assertEqual(variant.size(), 3000)
+
+    def test_size_symbolic_alt_without_svlen(self):
+        info = parse_info("CLNSIG=Pathogenic;CLNREVSTAT=reviewed_by_expert_panel")
+        variant = ClinvarVariant("17", 100, "rs1", "N", ["<DEL>"], info, "line\n")
+        self.assertEqual(variant.size(), 1)
+
+    def test_size_multiallelic_takes_max(self):
+        info = parse_info("CLNSIG=Pathogenic;CLNREVSTAT=reviewed_by_expert_panel;SVLEN=-3000,-10")
+        variant = ClinvarVariant("17", 100, "rs1", "A", ["<DUP>", "G" * 40], info, "line\n")
+        self.assertEqual(variant.size(), 3000)
+
 
 class TestGtf(unittest.TestCase):
     def test_read_gene_list_dedup_case_insensitive(self):
@@ -179,7 +207,7 @@ class TestPanel(unittest.TestCase):
             write_bed(Path(tmp) / "notcovered.bed", rename(build.notcovered_bed, chrom_map))
             write_bed(Path(tmp) / "genes.bed", rename(build.gene_bed, chrom_map))
 
-            patho, total = run_clinvar(
+            patho, total, _ = run_clinvar(
                 EXAMPLES / "clinvar.vcf",
                 Path(tmp) / "notcovered.bed",
                 Path(tmp) / "genes.bed",
@@ -192,6 +220,48 @@ class TestPanel(unittest.TestCase):
         self.assertEqual(by_rs["rs1"][1], "BRCA1")
         self.assertEqual(by_rs["rs3"][1], "BRCA1")
         self.assertEqual(by_rs["rs4"][1], "TP53")
+
+    def test_clinvar_size_filters(self):
+        chrom_map = read_assembly_report(EXAMPLES / "GRCh38_latest_assembly_report.txt")
+        build = build_panel(EXAMPLES / "panels.genelist", EXAMPLES / "genomic.gtf", flank=50)
+
+        deletion = "A" * 100
+        vcf_lines = [
+            "##fileformat=VCFv4.2",
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO",
+            f"NC_000017.11\t43120000\tdel100\t{deletion}\tA\t.\t.\t"
+            "CLNSIG=Pathogenic;CLNREVSTAT=reviewed_by_expert_panel",
+            "NC_000017.11\t43121000\tsnv\tT\tC\t.\t.\t"
+            "CLNSIG=Pathogenic;CLNREVSTAT=reviewed_by_expert_panel",
+            "NC_000017.11\t43122000\tdup3kb\tN\t<DUP>\t.\t.\t"
+            "CLNSIG=Pathogenic;CLNREVSTAT=reviewed_by_expert_panel;SVLEN=-3000;END=43125000",
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            write_bed(Path(tmp) / "notcovered.bed", rename(build.notcovered_bed, chrom_map))
+            write_bed(Path(tmp) / "genes.bed", rename(build.gene_bed, chrom_map))
+            vcf_path = Path(tmp) / "clinvar.vcf"
+            vcf_path.write_text("\n".join(vcf_lines) + "\n")
+
+            patho, total, excluded = run_clinvar(
+                vcf_path, Path(tmp) / "notcovered.bed", Path(tmp) / "genes.bed", chrom_map
+            )
+            self.assertEqual({v.rsid for v, _ in patho}, {"del100", "snv", "dup3kb"})
+            self.assertEqual(excluded, 0)
+
+            patho, _, excluded = run_clinvar(
+                vcf_path, Path(tmp) / "notcovered.bed", Path(tmp) / "genes.bed", chrom_map,
+                max_size=50,
+            )
+            self.assertEqual({v.rsid for v, _ in patho}, {"snv"})
+            self.assertEqual(excluded, 2)
+
+            patho, _, excluded = run_clinvar(
+                vcf_path, Path(tmp) / "notcovered.bed", Path(tmp) / "genes.bed", chrom_map,
+                min_size=2000,
+            )
+            self.assertEqual({v.rsid for v, _ in patho}, {"dup3kb"})
+            self.assertEqual(excluded, 2)
 
 
 if __name__ == "__main__":
