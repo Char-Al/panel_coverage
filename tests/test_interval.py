@@ -1,6 +1,6 @@
 import unittest
 
-from panel_coverage.interval import Interval, IntervalIndex, merge, merge_with_names, subtract
+from panel_coverage.interval import Interval, IntervalIndex, merge, merge_with_names, split, subtract
 
 
 class TestInterval(unittest.TestCase):
@@ -64,6 +64,39 @@ class TestInterval(unittest.TestCase):
             [(iv.start, iv.end, iv.name) for iv in merged],
             [(100, 300, "x")],
         )
+
+    def test_split_noop(self):
+        intervals = [Interval("1", 100, 200, "a"), Interval("1", 300, 400, "b")]
+        result = split(intervals, 150)
+        self.assertEqual(result, intervals)
+
+    def test_split_exact_multiple_strict(self):
+        result = split([Interval("1", 0, 200, "a")], 100)
+        self.assertEqual(
+            [(iv.start, iv.end, iv.name) for iv in result],
+            [(0, 67, "a"), (67, 134, "a"), (134, 200, "a")],
+        )
+
+    def test_split_near_equal(self):
+        result = split([Interval("1", 0, 101, "a")], 100)
+        self.assertEqual(
+            [(iv.start, iv.end) for iv in result],
+            [(0, 51), (51, 101)],
+        )
+
+    def test_split_contiguous_covers_original(self):
+        result = split([Interval("1", 500, 1500, "x")], 300)
+        self.assertEqual(result[0].start, 500)
+        self.assertEqual(result[-1].end, 1500)
+        self.assertTrue(all(iv.end - iv.start < 300 for iv in result))
+        self.assertTrue(
+            all(a.end == b.start for a, b in zip(result, result[1:])),
+            "pieces must be contiguous",
+        )
+
+    def test_split_invalid(self):
+        with self.assertRaises(ValueError):
+            split([Interval("1", 0, 10, "a")], 0)
 
     def test_index_contains(self):
         index = IntervalIndex([Interval("1", 100, 200), Interval("1", 300, 400)])

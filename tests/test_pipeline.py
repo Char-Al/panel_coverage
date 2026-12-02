@@ -199,6 +199,35 @@ class TestPanel(unittest.TestCase):
             if prev.chrom == curr.chrom:
                 self.assertGreaterEqual(curr.start, prev.end)
 
+    def test_build_panel_max_len_split(self):
+        build = build_panel(
+            EXAMPLES / "panels.genelist",
+            EXAMPLES / "genomic.gtf",
+            flank=50,
+            max_len=150,
+        )
+
+        lengths = sorted(
+            (iv.end - iv.start, iv.name) for iv in build.feature_bed
+        )
+        self.assertTrue(all(length < 150 for length, _ in lengths))
+        self.assertEqual(sum(iv.end - iv.start for iv in build.feature_bed), 1118)
+
+        tp53_parts = sorted(
+            (iv.start, iv.end) for iv in build.feature_bed if "TP53-NM_000546.6-CDS-1" == iv.name.split(",")[0]
+        )
+        self.assertEqual(tp53_parts[0][0], 7668370)
+        self.assertEqual(tp53_parts[-1][1], 7668550)
+        self.assertTrue(
+            all(a[1] == b[0] for a, b in zip(tp53_parts, tp53_parts[1:])),
+            "split pieces must be contiguous",
+        )
+
+        self.assertEqual(
+            sum(iv.end - iv.start for iv in build.notcovered_bed), 100651,
+            "splitting must not change the not-covered union",
+        )
+
     def test_clinvar_end_to_end(self):
         chrom_map = read_assembly_report(EXAMPLES / "GRCh38_latest_assembly_report.txt")
         build = build_panel(EXAMPLES / "panels.genelist", EXAMPLES / "genomic.gtf", flank=50)

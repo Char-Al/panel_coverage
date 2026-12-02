@@ -23,6 +23,12 @@ def _add_panel_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--assembly-report", required=True, help="GRCh38_latest_assembly_report.txt")
     parser.add_argument("--flank", type=int, default=50, help="bases added around features (default: 50)")
     parser.add_argument(
+        "--max-len",
+        type=int,
+        default=None,
+        help="split feature intervals longer than N bp into near-equal parts (default: no split)",
+    )
+    parser.add_argument(
         "--features",
         default="CDS",
         help=(
@@ -79,6 +85,7 @@ def cmd_panel(args: argparse.Namespace) -> int:
         features=tuple(f for f in args.features.split(",") if f),
         transcript_prefixes=tuple(p for p in args.transcript_prefix.split(",") if p),
         chrom_prefixes=tuple(p for p in args.chrom_prefix.split(",") if p),
+        max_len=args.max_len,
     )
     stats = write_panel_outputs(build, args.outdir, chrom_map, prefix=args.prefix, flank=args.flank)
 
@@ -123,6 +130,7 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
         args.clinvar, patho, read_bed(features_bed), outdir, chrom_map, prefix=args.prefix,
         clinvar_pad=args.pad,
         merge_final=args.merge_final,
+        max_len=args.max_len,
     )
 
     print(f"ClinVar variants scanned                      : {total}")

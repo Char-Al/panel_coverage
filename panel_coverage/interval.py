@@ -41,6 +41,27 @@ def merge_with_names(intervals: Iterable[Interval]) -> List[Interval]:
     return merged
 
 
+def split(intervals: Iterable[Interval], max_len: int) -> List[Interval]:
+    """Split intervals longer than max_len into near-equal parts, each shorter than max_len."""
+    if max_len <= 0:
+        raise ValueError("max_len must be a positive integer")
+
+    result: List[Interval] = []
+    for iv in intervals:
+        length = iv.end - iv.start
+        if length <= max_len:
+            result.append(iv)
+            continue
+        parts = length // max_len + 1
+        base, extra = divmod(length, parts)
+        pos = iv.start
+        for i in range(parts):
+            size = base + (1 if i < extra else 0)
+            result.append(Interval(iv.chrom, pos, pos + size, iv.name))
+            pos += size
+    return result
+
+
 def subtract(a: Iterable[Interval], b: Iterable[Interval]) -> List[Interval]:
     blocked: Dict[str, List[Interval]] = {}
     for iv in merge(b):

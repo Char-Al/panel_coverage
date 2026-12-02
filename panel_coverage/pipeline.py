@@ -15,6 +15,7 @@ from .interval import (
     merge_with_names,
     read_bed,
     rename,
+    split,
     subtract,
     write_bed,
 )
@@ -39,6 +40,7 @@ def build_panel(
     features: Sequence[str] = ("CDS",),
     transcript_prefixes: Sequence[str] = ("NM_",),
     chrom_prefixes: Sequence[str] = ("NC_",),
+    max_len: Optional[int] = None,
 ) -> PanelBuild:
     genes = read_gene_list(genelist_path)
     with open(gtf_path) as handle:
@@ -83,6 +85,8 @@ def build_panel(
             intervals.append(Interval(chrom, start, end, f"{gene}-{tx}-{rec.feature}-{exon}"))
 
     feature_bed = merge_with_names(intervals)
+    if max_len:
+        feature_bed = split(feature_bed, max_len)
     notcovered_bed = subtract(gene_bed, feature_bed)
 
     genes_with_features = {recs[0].gene for (chrom, tx), recs in groups.items() if tx in used_transcripts}
@@ -188,6 +192,7 @@ def write_clinvar_outputs(
     prefix: str = "panels",
     clinvar_pad: int = 0,
     merge_final: bool = False,
+    max_len: Optional[int] = None,
 ) -> dict:
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -218,6 +223,8 @@ def write_clinvar_outputs(
 
     if merge_final:
         final_bed = merge_with_names(final_bed)
+    if max_len:
+        final_bed = split(final_bed, max_len)
     n_bed = write_bed(outdir / f"{prefix}.clinvar.bed", final_bed)
 
     final_bp = sum(iv.end - iv.start for iv in final_bed)

@@ -22,7 +22,7 @@ class GtfRecord:
 
     @property
     def gene(self) -> str:
-        return self.attributes.get("gene", "")
+        return self.attributes.get("gene_id", "")
 
     @property
     def transcript(self) -> str:

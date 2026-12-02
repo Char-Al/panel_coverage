@@ -62,7 +62,8 @@ Useful options: `--flank 50` (bases around features), `--features CDS,start_codo
 (GTF feature types to keep; default: `CDS`; several values allowed; empty = all),
 `--min-stars 2`, `--no-likely-pathogenic`, `--min-size`/`--max-size` (ClinVar
 alteration length in bp, see below), `--pad` (padding around ClinVar positions,
-see below), `--ucsc-names` (chromosomes `chr1` instead of `1`),
+see below), `--max-len N` (split feature intervals longer than N, see below),
+`--ucsc-names` (chromosomes `chr1` instead of `1`),
 `--transcript-prefix NM_,NR_`.
 
 Quick test without real data:
@@ -113,6 +114,11 @@ python -m unittest discover tests -v
   no BEDTools dependency) and their names are concatenated, sorted and
   deduplicated, comma-separated. Example with `--features CDS,exon`:
   `17  43044244  43044350  BRCA1-NM_007294.4-CDS-1,BRCA1-NM_007294.4-exon-1`.
+- Interval splitting: `--max-len N` splits feature intervals longer than N bp
+  into near-equal contiguous parts, each strictly shorter than N (default: no
+  split). Sizes differ by at most 1 bp; the original coverage is preserved
+  (the not-covered union is unchanged). Applied to the feature BED and, when
+  `--merge-final` is used, to the final BED as well.
 - Not covered: `panels.notcovered.bed` = gene intervals (`gene` feature) minus
   merged feature intervals. Unlike the original `groupBy` (one min→max interval
   per transcript), introns between CDS are now considered not covered: this is
