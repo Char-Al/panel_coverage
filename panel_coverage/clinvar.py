@@ -1,4 +1,4 @@
-"""Lecture et filtrage du VCF ClinVar (GRCh38, chrom  = accessions RefSeq type NC_)."""
+"""ClinVar VCF reading and filtering (GRCh38, chrom = RefSeq accessions like NC_)."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ class ClinvarVariant:
         return tokens
 
     def stars(self) -> int:
-        """Nombre d'étoiles ClinVar déduit de CLNREVSTAT (statut textuel, ou ★ littéraux)."""
+        """ClinVar star count derived from CLNREVSTAT (textual status, or literal stars)."""
         raw = self.info.get("CLNREVSTAT", "")
         levels = []
         for entry in raw.split("|"):
@@ -57,7 +57,7 @@ class ClinvarVariant:
         return (self.chrom, self.pos, self.ref, tuple(self.alts))
 
     def size(self) -> int:
-        """Taille de l'altération en pb : max(REF, ALT, |SVLEN| pour les ALT symboliques)."""
+        """Alteration size in bp: max(REF, ALT, |SVLEN| for symbolic ALTs)."""
         sizes = [len(self.ref)]
         sv_sizes = []
         svlen = self.info.get("SVLEN", "")

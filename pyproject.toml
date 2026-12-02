@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "panel-coverage"
 version = "0.1.0"
-description = "BED de panel de gènes depuis le GTF RefSeq + variants ClinVar pathogènes non couverts"
+description = "Gene panel BED files from the RefSeq GTF + uncovered ClinVar pathogenic variants"
 requires-python = ">=3.9"
 dependencies = []
 

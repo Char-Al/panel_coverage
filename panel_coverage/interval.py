@@ -1,4 +1,4 @@
-"""Opérations sur les intervalles génomiques (BED : 0-based, demi-ouvert)."""
+"""Genomic interval operations (BED: 0-based, half-open)."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def merge(intervals: Iterable[Interval]) -> List[Interval]:
 
 
 def merge_with_names(intervals: Iterable[Interval]) -> List[Interval]:
-    """Fusionne les intervalles chevauchants ou contigus et concatène leurs noms (triés, uniques)."""
+    """Merge overlapping or adjacent intervals, concatenating their names (sorted, unique)."""
     merged: List[Interval] = []
     names_acc: List[List[str]] = []
     for iv in sorted(intervals, key=lambda i: (i.chrom, i.start, i.end)):
@@ -63,7 +63,7 @@ def subtract(a: Iterable[Interval], b: Iterable[Interval]) -> List[Interval]:
 
 
 class IntervalIndex:
-    """Index par chromosome pour des requêtes rapides de chevauchement."""
+    """Per-chromosome index for fast overlap queries."""
 
     def __init__(self, intervals: Iterable[Interval]) -> None:
         by_chrom: Dict[str, List[Interval]] = {}

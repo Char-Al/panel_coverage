@@ -1,4 +1,4 @@
-"""Lecture du rapport d'assemblage NCBI (correspondance accessions RefSeq <-> noms de chromosomes)."""
+"""NCBI assembly report reading (RefSeq accessions <-> chromosome names)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from typing import Dict
 
 
 def read_assembly_report(path, ucsc_names: bool = False) -> Dict[str, str]:
-    """Retourne {accession RefSeq: nom de chromosome} (Sequence-Name ou UCSC-style-name)."""
+    """Return {RefSeq accession: chromosome name} (Sequence-Name or UCSC-style-name)."""
     mapping: Dict[str, str] = {}
     with open(path) as handle:
         for line in handle:

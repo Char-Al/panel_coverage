@@ -1,4 +1,4 @@
-"""Interface en ligne de commande."""
+"""Command line interface."""
 
 from __future__ import annotations
 
@@ -18,56 +18,56 @@ from .pipeline import (
 
 
 def _add_panel_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--genelist", required=True, help="liste de gènes (1 par ligne)")
-    parser.add_argument("--gtf", required=True, help="GTF RefSeq (genomic.gtf)")
+    parser.add_argument("--genelist", required=True, help="gene list (1 gene per line)")
+    parser.add_argument("--gtf", required=True, help="RefSeq GTF (genomic.gtf)")
     parser.add_argument("--assembly-report", required=True, help="GRCh38_latest_assembly_report.txt")
-    parser.add_argument("--flank", type=int, default=50, help="bases ajoutées autour des features (défaut : 50)")
+    parser.add_argument("--flank", type=int, default=50, help="bases added around features (default: 50)")
     parser.add_argument(
         "--features",
         default="CDS",
         help=(
-            "champs feature du GTF à retenir, séparés par des virgules "
-            "(ex. CDS,start_codon,stop_codon ; défaut : CDS ; vide = tous les features)"
+            "GTF feature types to keep, comma-separated "
+            "(e.g. CDS,start_codon,stop_codon; default: CDS; empty = all features)"
         ),
     )
-    parser.add_argument("--transcript-prefix", default="NM_", help="préfixes de transcripts valides, séparés par des virgules (défaut : NM_)")
-    parser.add_argument("--chrom-prefix", default="NC_", help="préfixes de chromosomes retenus pour les CDS, séparés par des virgules (défaut : NC_)")
-    parser.add_argument("--ucsc-names", action="store_true", help="utiliser les noms UCSC (chr1) au lieu de Sequence-Name (1)")
-    parser.add_argument("--outdir", default="results", help="répertoire de sortie")
-    parser.add_argument("--prefix", default="panels", help="préfixe des fichiers de sortie")
+    parser.add_argument("--transcript-prefix", default="NM_", help="valid transcript prefixes, comma-separated (default: NM_)")
+    parser.add_argument("--chrom-prefix", default="NC_", help="chromosome prefixes kept for features, comma-separated (default: NC_)")
+    parser.add_argument("--ucsc-names", action="store_true", help="use UCSC-style names (chr1) instead of Sequence-Name (1)")
+    parser.add_argument("--outdir", default="results", help="output directory")
+    parser.add_argument("--prefix", default="panels", help="output file prefix")
 
 
 def _add_clinvar_args(parser: argparse.ArgumentParser, standalone: bool = True) -> None:
     parser.add_argument("--clinvar", required=True, help="clinvar.vcf.gz (GRCh38)")
-    parser.add_argument("--min-stars", type=int, default=2, help="nombre d'étoiles ClinVar minimum (défaut : 2)")
+    parser.add_argument("--min-stars", type=int, default=2, help="minimum ClinVar star count (default: 2)")
     parser.add_argument(
         "--min-size",
         type=int,
         default=None,
-        help="taille minimale de l'altération ClinVar en pb (ex. 2000 pour les grands réarrangements)",
+        help="minimum ClinVar alteration length in bp (e.g. 2000 for large rearrangements)",
     )
     parser.add_argument(
         "--max-size",
         type=int,
         default=None,
-        help="taille maximale de l'altération ClinVar en pb (ex. 50 en short read)",
+        help="maximum ClinVar alteration length in bp (e.g. 50 for short reads)",
     )
     parser.add_argument(
         "--pad",
         type=int,
         default=0,
-        help="bases ajoutées de part et d'autre des positions ClinVar (test de couverture + BED final)",
+        help="bases added on both sides of ClinVar positions (coverage test + final BED)",
     )
     parser.add_argument(
         "--merge-final",
         action="store_true",
-        help="fusionner les intervalles features + ClinVar dans le BED final (noms concaténés)",
+        help="merge feature + ClinVar intervals in the final BED (concatenated names)",
     )
-    parser.add_argument("--no-likely-pathogenic", action="store_true", help="exclure Likely_pathogenic")
+    parser.add_argument("--no-likely-pathogenic", action="store_true", help="exclude Likely_pathogenic")
     if standalone:
-        parser.add_argument("--panel-dir", required=True, help="répertoire produit par la commande panel")
-        parser.add_argument("--prefix", default="panels", help="préfixe utilisé lors de l'étape panel")
-        parser.add_argument("--outdir", default=None, help="répertoire de sortie (défaut : --panel-dir)")
+        parser.add_argument("--panel-dir", required=True, help="directory produced by the panel command")
+        parser.add_argument("--prefix", default="panels", help="prefix used during the panel step")
+        parser.add_argument("--outdir", default=None, help="output directory (default: --panel-dir)")
 
 
 def cmd_panel(args: argparse.Namespace) -> int:
@@ -82,18 +82,18 @@ def cmd_panel(args: argparse.Namespace) -> int:
     )
     stats = write_panel_outputs(build, args.outdir, chrom_map, prefix=args.prefix, flank=args.flank)
 
-    print(f"Gènes demandés           : {stats['genes']}")
-    print(f"Transcripts retenus      : {stats['transcripts']}")
-    print(f"Gènes absents du GTF     : {stats['missing_genes']}")
+    print(f"Requested genes          : {stats['genes']}")
+    print(f"Retained transcripts     : {stats['transcripts']}")
+    print(f"Genes missing from GTF   : {stats['missing_genes']}")
     if build.missing_genes:
-        print(f"  -> {', '.join(build.missing_genes)} (voir {args.prefix}.missing_genes.txt)")
+        print(f"  -> {', '.join(build.missing_genes)} (see {args.prefix}.missing_genes.txt)")
     if build.genes_without_feature_transcript:
-        print(f"Gènes sans transcript retenu : {', '.join(build.genes_without_feature_transcript)}")
-    print(f"Intervalles gènes        : {stats['gene_intervals']} ({args.prefix}.bed)")
-    print(f"Intervalles features     : {stats['feature_intervals']} ({args.prefix}.features_flank{args.flank}.bed)")
-    print(f"Taille panel initial     : {stats['feature_bp']} bp")
+        print(f"Genes without retained transcript: {', '.join(build.genes_without_feature_transcript)}")
+    print(f"Gene intervals           : {stats['gene_intervals']} ({args.prefix}.bed)")
+    print(f"Feature intervals        : {stats['feature_intervals']} ({args.prefix}.features_flank{args.flank}.bed)")
+    print(f"Initial panel size       : {stats['feature_bp']} bp")
     print(
-        f"Intervalles non couverts : {stats['notcovered_intervals']} "
+        f"Not covered intervals    : {stats['notcovered_intervals']} "
         f"({stats['notcovered_bases']} bp) ({args.prefix}.notcovered.bed)"
     )
     return 0
@@ -125,28 +125,28 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
         merge_final=args.merge_final,
     )
 
-    print(f"Variants ClinVar parcourus                    : {total}")
+    print(f"ClinVar variants scanned                      : {total}")
     if args.min_size is not None or args.max_size is not None:
         print(
-            f"Filtre de taille (pb)                         : "
+            f"Size filter (bp)                              : "
             f"min={args.min_size if args.min_size is not None else '-'} / "
             f"max={args.max_size if args.max_size is not None else '-'}"
         )
-        print(f"Variants exclus par le filtre de taille       : {excluded_by_size}")
+        print(f"Variants excluded by size filter              : {excluded_by_size}")
     if args.pad:
-        print(f"Padding ClinVar (pb)                          : {args.pad}")
+        print(f"ClinVar padding (bp)                          : {args.pad}")
     if args.merge_final:
-        print("BED final fusionné (features + ClinVar)       : oui")
-    print(f"Variants Patho/LP (>= {args.min_stars} étoiles) non couverts : {stats['clinvar_variants']}")
+        print("Merged final BED (features + ClinVar)         : yes")
+    print(f"Not covered Patho/LP variants (>= {args.min_stars} stars)  : {stats['clinvar_variants']}")
     print(f"  -> {outdir / f'{args.prefix}.notcovered.clinvar.patho.vcf'}")
     print(f"  -> {outdir / f'{args.prefix}.report.tsv'}")
     print(
-        f"BED final (features + ClinVar)                : {stats['final_bed_intervals']} "
-        f"intervalles ({outdir / f'{args.prefix}.clinvar.bed'})"
+        f"Final BED (features + ClinVar)                : {stats['final_bed_intervals']} "
+        f"intervals ({outdir / f'{args.prefix}.clinvar.bed'})"
     )
-    print(f"Taille panel initial (features+flank)         : {stats['panel_bp']} bp")
-    print(f"Ajouts ClinVar (net, chevauchements déduits)  : {stats['added_bp']} bp")
-    print(f"Taille BED final                              : {stats['final_bp']} bp")
+    print(f"Initial panel size (features+flank)           : {stats['panel_bp']} bp")
+    print(f"ClinVar additions (net, overlaps removed)     : {stats['added_bp']} bp")
+    print(f"Final BED size                                : {stats['final_bp']} bp")
     return 0
 
 
@@ -156,7 +156,7 @@ def _detect_flank(panel_dir, prefix: str) -> int:
         if suffix.isdigit():
             return int(suffix)
     raise FileNotFoundError(
-        f"Aucun fichier {prefix}.features_flank*.bed trouvé dans {panel_dir} : lancez d'abord la commande panel"
+        f"No {prefix}.features_flank*.bed file found in {panel_dir}: run the panel command first"
     )
 
 
@@ -171,21 +171,21 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="panel-coverage",
         description=(
-            "Construit les BED d'un panel de gènes depuis le GTF RefSeq, "
-            "puis identifie les variants ClinVar pathogènes non couverts par le CDS+flank."
+            "Builds gene panel BED files from the RefSeq GTF, "
+            "then identifies ClinVar pathogenic variants not covered by the CDS+flank design."
         ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    panel = sub.add_parser("panel", help="GTF + liste de gènes -> BED du panel")
+    panel = sub.add_parser("panel", help="GTF + gene list -> panel BED files")
     _add_panel_args(panel)
     panel.set_defaults(func=cmd_panel)
 
-    clinvar = sub.add_parser("clinvar", help="ClinVar -> variants pathogènes non couverts")
+    clinvar = sub.add_parser("clinvar", help="ClinVar -> uncovered pathogenic variants")
     _add_clinvar_args(clinvar)
     clinvar.set_defaults(func=cmd_clinvar)
 
-    run = sub.add_parser("run", help="exécute panel puis clinvar en une fois")
+    run = sub.add_parser("run", help="run panel then clinvar in one go")
     _add_panel_args(run)
     _add_clinvar_args(run, standalone=False)
     run.set_defaults(func=cmd_run)

@@ -1,4 +1,4 @@
-"""Pipeline : panel de gènes -> BED de séquençage + variants ClinVar non couverts."""
+"""Pipeline: gene panel -> sequencing BEDs + uncovered ClinVar variants."""
 
 from __future__ import annotations
 

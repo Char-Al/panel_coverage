@@ -1,4 +1,4 @@
-"""Lecture des fichiers GTF (format RefSeq / NCBI Datasets)."""
+"""GTF file reading (RefSeq / NCBI Datasets format)."""
 
 from __future__ import annotations
 
