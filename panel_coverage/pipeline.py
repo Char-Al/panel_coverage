@@ -31,6 +31,7 @@ class PanelBuild:
     notcovered_bed: List[Interval]
     panel_gtf_lines: List[str]
     n_transcripts: int
+    n_split_intervals: int = 0
 
 
 def build_panel(
@@ -85,7 +86,9 @@ def build_panel(
             intervals.append(Interval(chrom, start, end, f"{gene}-{tx}-{rec.feature}-{exon}"))
 
     feature_bed = merge_with_names(intervals)
+    n_split_intervals = 0
     if max_len:
+        n_split_intervals = sum(1 for iv in feature_bed if iv.end - iv.start > max_len)
         feature_bed = split(feature_bed, max_len)
     notcovered_bed = subtract(gene_bed, feature_bed)
 
@@ -101,6 +104,7 @@ def build_panel(
         notcovered_bed=notcovered_bed,
         panel_gtf_lines=panel_gtf_lines,
         n_transcripts=len(used_transcripts),
+        n_split_intervals=n_split_intervals,
     )
 
 
@@ -125,6 +129,7 @@ def write_panel_outputs(
         "feature_intervals": write_bed(
             outdir / f"{prefix}.features_flank{flank}.bed", rename(build.feature_bed, chrom_map)
         ),
+        "feature_split": build.n_split_intervals,
         "notcovered_intervals": write_bed(
             outdir / f"{prefix}.notcovered.bed", rename(build.notcovered_bed, chrom_map)
         ),
@@ -221,9 +226,11 @@ def write_clinvar_outputs(
 
     final_bed = list(features_renamed) + clinvar_only
 
+    final_split = 0
     if merge_final:
         final_bed = merge_with_names(final_bed)
     if max_len:
+        final_split = sum(1 for iv in final_bed if iv.end - iv.start > max_len)
         final_bed = split(final_bed, max_len)
     n_bed = write_bed(outdir / f"{prefix}.clinvar.bed", final_bed)
 
@@ -247,6 +254,7 @@ def write_clinvar_outputs(
     return {
         "clinvar_variants": len(patho),
         "final_bed_intervals": n_bed,
+        "final_split": final_split,
         "panel_bp": panel_bp,
         "clinvar_bp": clinvar_bp,
         "added_bp": union_bp - panel_bp,

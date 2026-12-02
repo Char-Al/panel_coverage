@@ -227,6 +227,24 @@ class TestPanel(unittest.TestCase):
             sum(iv.end - iv.start for iv in build.notcovered_bed), 100651,
             "splitting must not change the not-covered union",
         )
+        self.assertEqual(build.n_split_intervals, 3)
+
+    def test_final_split_count(self):
+        from panel_coverage.pipeline import write_clinvar_outputs
+
+        chrom_map = read_assembly_report(EXAMPLES / "GRCh38_latest_assembly_report.txt")
+        build = build_panel(EXAMPLES / "panels.genelist", EXAMPLES / "genomic.gtf", flank=50)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            stats = write_clinvar_outputs(
+                EXAMPLES / "clinvar.vcf", [], build.feature_bed, tmp, chrom_map, max_len=150
+            )
+
+        self.assertEqual(stats["final_split"], 3)
+        self.assertEqual(stats["clinvar_variants"], 0)
+
+        build_no_split = build_panel(EXAMPLES / "panels.genelist", EXAMPLES / "genomic.gtf", flank=50)
+        self.assertEqual(build_no_split.n_split_intervals, 0)
 
     def test_clinvar_end_to_end(self):
         chrom_map = read_assembly_report(EXAMPLES / "GRCh38_latest_assembly_report.txt")

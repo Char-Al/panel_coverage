@@ -97,7 +97,8 @@ def cmd_panel(args: argparse.Namespace) -> int:
     if build.genes_without_feature_transcript:
         print(f"Genes without retained transcript: {', '.join(build.genes_without_feature_transcript)}")
     print(f"Gene intervals           : {stats['gene_intervals']} ({args.prefix}.bed)")
-    print(f"Feature intervals        : {stats['feature_intervals']} ({args.prefix}.features_flank{args.flank}.bed)")
+    split_txt = f" ({stats['feature_split']} split)" if stats['feature_split'] else ""
+    print(f"Feature intervals        : {stats['feature_intervals']}{split_txt} ({args.prefix}.features_flank{args.flank}.bed)")
     print(f"Initial panel size       : {stats['feature_bp']} bp")
     print(
         f"Not covered intervals    : {stats['notcovered_intervals']} "
@@ -148,8 +149,9 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
     print(f"Not covered Patho/LP variants (>= {args.min_stars} stars)  : {stats['clinvar_variants']}")
     print(f"  -> {outdir / f'{args.prefix}.notcovered.clinvar.patho.vcf'}")
     print(f"  -> {outdir / f'{args.prefix}.report.tsv'}")
+    final_split_txt = f" ({stats['final_split']} split)" if stats['final_split'] else ""
     print(
-        f"Final BED (features + ClinVar)                : {stats['final_bed_intervals']} "
+        f"Final BED (features + ClinVar)                : {stats['final_bed_intervals']}{final_split_txt} "
         f"intervals ({outdir / f'{args.prefix}.clinvar.bed'})"
     )
     print(f"Initial panel size (features+flank)           : {stats['panel_bp']} bp")
