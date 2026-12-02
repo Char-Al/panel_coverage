@@ -91,6 +91,7 @@ def cmd_panel(args: argparse.Namespace) -> int:
         print(f"Gènes sans transcript retenu : {', '.join(build.genes_without_feature_transcript)}")
     print(f"Intervalles gènes        : {stats['gene_intervals']} ({args.prefix}.bed)")
     print(f"Intervalles features     : {stats['feature_intervals']} ({args.prefix}.features_flank{args.flank}.bed)")
+    print(f"Taille panel initial     : {stats['feature_bp']} bp")
     print(
         f"Intervalles non couverts : {stats['notcovered_intervals']} "
         f"({stats['notcovered_bases']} bp) ({args.prefix}.notcovered.bed)"
@@ -140,9 +141,12 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
     print(f"  -> {outdir / f'{args.prefix}.notcovered.clinvar.patho.vcf'}")
     print(f"  -> {outdir / f'{args.prefix}.report.tsv'}")
     print(
-        f"BED final (CDS + ClinVar)                     : {stats['final_bed_intervals']} "
+        f"BED final (features + ClinVar)                : {stats['final_bed_intervals']} "
         f"intervalles ({outdir / f'{args.prefix}.clinvar.bed'})"
     )
+    print(f"Taille panel initial (features+flank)         : {stats['panel_bp']} bp")
+    print(f"Ajouts ClinVar (net, chevauchements déduits)  : {stats['added_bp']} bp")
+    print(f"Taille BED final                              : {stats['final_bp']} bp")
     return 0
 
 

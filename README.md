@@ -97,6 +97,10 @@ python -m unittest discover tests -v
 
 ## Points de comportement
 
+- Tailles en sortie : chaque exécution affiche dans les logs la taille en bp du
+  panel initial (features±flank), des ajouts ClinVar (net, chevauchements avec le
+  panel déduits) et du BED final.
+
 - Features±flank : `--features` choisit les valeurs du champ `feature` du GTF à
   retenir (défaut : `CDS` ; plusieurs valeurs séparées par des virgules, ex.
   `CDS,start_codon,stop_codon` ; `--features ""` = tous les features). Chaque

@@ -128,6 +128,7 @@ def write_panel_outputs(
     stats["notcovered_bases"] = sum(
         iv.end - iv.start for iv in rename(build.notcovered_bed, chrom_map)
     )
+    stats["feature_bp"] = sum(iv.end - iv.start for iv in build.feature_bed)
 
     (outdir / f"{prefix}.missing_genes.txt").write_text(
         "".join(g + "\n" for g in build.missing_genes)
@@ -201,17 +202,31 @@ def write_clinvar_outputs(
             if len(fields) >= 5 and (fields[0], int(fields[1]), fields[3], tuple(fields[4].split(","))) in keys:
                 dst.write(line)
 
-    final_bed = list(rename(feature_bed, chrom_map))
+    features_renamed = rename(feature_bed, chrom_map)
+    panel_bp = sum(iv.end - iv.start for iv in features_renamed)
+
+    clinvar_only: List[Interval] = []
     for variant, _ in patho:
         chrom = chrom_map.get(variant.chrom, variant.chrom)
         label = variant.rsid if variant.rsid != "." else str(variant.pos)
         start = max(variant.pos - 1 - clinvar_pad, 0)
         end = variant.pos - 1 + max(len(variant.ref), 1) + clinvar_pad
-        final_bed.append(Interval(chrom, start, end, f"Clinvar:{label}"))
+        clinvar_only.append(Interval(chrom, start, end, f"Clinvar:{label}"))
+    clinvar_bp = sum(iv.end - iv.start for iv in clinvar_only)
+
+    final_bed = list(features_renamed) + clinvar_only
 
     if merge_final:
         final_bed = merge_with_names(final_bed)
     n_bed = write_bed(outdir / f"{prefix}.clinvar.bed", final_bed)
+
+    final_bp = sum(iv.end - iv.start for iv in final_bed)
+    union_bp = sum(
+        iv.end - iv.start
+        for iv in merge_with_names(
+            [Interval(iv.chrom, iv.start, iv.end, iv.name) for iv in final_bed]
+        )
+    )
 
     with open(outdir / f"{prefix}.report.tsv", "w") as handle:
         handle.write("gene\tchrom\tpos\trs\tref\talt\tclnsig\tstars\n")
@@ -222,7 +237,14 @@ def write_clinvar_outputs(
                 f"{variant.info.get('CLNSIG', '')}\t{variant.stars()}\n"
             )
 
-    return {"clinvar_variants": len(patho), "final_bed_intervals": n_bed}
+    return {
+        "clinvar_variants": len(patho),
+        "final_bed_intervals": n_bed,
+        "panel_bp": panel_bp,
+        "clinvar_bp": clinvar_bp,
+        "added_bp": union_bp - panel_bp,
+        "final_bp": final_bp,
+    }
 
 
 def load_chrom_map(outdir, prefix: str = "panels") -> Dict[str, str]:

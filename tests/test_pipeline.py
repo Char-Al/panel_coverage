@@ -221,6 +221,30 @@ class TestPanel(unittest.TestCase):
         self.assertEqual(by_rs["rs3"][1], "BRCA1")
         self.assertEqual(by_rs["rs4"][1], "TP53")
 
+    def test_output_sizes(self):
+        from panel_coverage.pipeline import write_clinvar_outputs
+
+        chrom_map = read_assembly_report(EXAMPLES / "GRCh38_latest_assembly_report.txt")
+        build = build_panel(EXAMPLES / "panels.genelist", EXAMPLES / "genomic.gtf", flank=50)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            write_bed(Path(tmp) / "notcovered.bed", rename(build.notcovered_bed, chrom_map))
+            write_bed(Path(tmp) / "genes.bed", rename(build.gene_bed, chrom_map))
+            patho, _, _ = run_clinvar(
+                EXAMPLES / "clinvar.vcf",
+                Path(tmp) / "notcovered.bed",
+                Path(tmp) / "genes.bed",
+                chrom_map,
+            )
+            stats = write_clinvar_outputs(
+                EXAMPLES / "clinvar.vcf", patho, build.feature_bed, tmp, chrom_map
+            )
+
+        self.assertEqual(stats["panel_bp"], 1118)
+        self.assertEqual(stats["clinvar_bp"], 3)
+        self.assertEqual(stats["final_bp"], 1121)
+        self.assertEqual(stats["added_bp"], 3)
+
     def test_clinvar_size_filters(self):
         chrom_map = read_assembly_report(EXAMPLES / "GRCh38_latest_assembly_report.txt")
         build = build_panel(EXAMPLES / "panels.genelist", EXAMPLES / "genomic.gtf", flank=50)
