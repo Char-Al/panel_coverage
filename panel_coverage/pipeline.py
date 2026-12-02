@@ -9,7 +9,15 @@ from typing import Dict, List, Sequence, Tuple
 from .assembly import read_chrom_map, write_chrom_map
 from .clinvar import ClinvarVariant, is_reported, iter_clinvar_vcf, open_text
 from .gtf import filter_gtf_by_genes, iter_gtf, read_gene_list
-from .interval import Interval, IntervalIndex, merge_with_names, read_bed, rename, subtract, write_bed
+from .interval import (
+    Interval,
+    IntervalIndex,
+    merge_with_names,
+    read_bed,
+    rename,
+    subtract,
+    write_bed,
+)
 
 
 @dataclass
@@ -178,6 +186,7 @@ def write_clinvar_outputs(
     chrom_map: Dict[str, str],
     prefix: str = "panels",
     clinvar_pad: int = 0,
+    merge_final: bool = False,
 ) -> dict:
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -199,6 +208,9 @@ def write_clinvar_outputs(
         start = max(variant.pos - 1 - clinvar_pad, 0)
         end = variant.pos - 1 + max(len(variant.ref), 1) + clinvar_pad
         final_bed.append(Interval(chrom, start, end, f"Clinvar:{label}"))
+
+    if merge_final:
+        final_bed = merge_with_names(final_bed)
     n_bed = write_bed(outdir / f"{prefix}.clinvar.bed", final_bed)
 
     with open(outdir / f"{prefix}.report.tsv", "w") as handle:

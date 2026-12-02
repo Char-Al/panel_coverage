@@ -58,6 +58,11 @@ def _add_clinvar_args(parser: argparse.ArgumentParser, standalone: bool = True) 
         default=0,
         help="bases ajoutées de part et d'autre des positions ClinVar (test de couverture + BED final)",
     )
+    parser.add_argument(
+        "--merge-final",
+        action="store_true",
+        help="fusionner les intervalles features + ClinVar dans le BED final (noms concaténés)",
+    )
     parser.add_argument("--no-likely-pathogenic", action="store_true", help="exclure Likely_pathogenic")
     if standalone:
         parser.add_argument("--panel-dir", required=True, help="répertoire produit par la commande panel")
@@ -116,6 +121,7 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
     stats = write_clinvar_outputs(
         args.clinvar, patho, read_bed(features_bed), outdir, chrom_map, prefix=args.prefix,
         clinvar_pad=args.pad,
+        merge_final=args.merge_final,
     )
 
     print(f"Variants ClinVar parcourus                    : {total}")
@@ -128,6 +134,8 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
         print(f"Variants exclus par le filtre de taille       : {excluded_by_size}")
     if args.pad:
         print(f"Padding ClinVar (pb)                          : {args.pad}")
+    if args.merge_final:
+        print("BED final fusionné (features + ClinVar)       : oui")
     print(f"Variants Patho/LP (>= {args.min_stars} étoiles) non couverts : {stats['clinvar_variants']}")
     print(f"  -> {outdir / f'{args.prefix}.notcovered.clinvar.patho.vcf'}")
     print(f"  -> {outdir / f'{args.prefix}.report.tsv'}")

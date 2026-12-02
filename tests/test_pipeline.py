@@ -306,6 +306,57 @@ class TestPanel(unittest.TestCase):
                 [("43110499", "43110560", "Clinvar:edgevar")],
             )
 
+    def test_merge_final(self):
+        chrom_map = read_assembly_report(EXAMPLES / "GRCh38_latest_assembly_report.txt")
+        build = build_panel(EXAMPLES / "panels.genelist", EXAMPLES / "genomic.gtf", flank=50)
+
+        vcf_lines = [
+            "##fileformat=VCFv4.2",
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO",
+            "NC_000017.11\t43110530\tedgevar\tT\tC\t.\t.\t"
+            "CLNSIG=Pathogenic;CLNREVSTAT=reviewed_by_expert_panel",
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            write_bed(Path(tmp) / "notcovered.bed", rename(build.notcovered_bed, chrom_map))
+            write_bed(Path(tmp) / "genes.bed", rename(build.gene_bed, chrom_map))
+            vcf_path = Path(tmp) / "clinvar.vcf"
+            vcf_path.write_text("\n".join(vcf_lines) + "\n")
+
+            patho, _, _ = run_clinvar(
+                vcf_path,
+                Path(tmp) / "notcovered.bed",
+                Path(tmp) / "genes.bed",
+                chrom_map,
+                clinvar_pad=30,
+            )
+            self.assertEqual({v.rsid for v, _ in patho}, {"edgevar"})
+
+            from panel_coverage.pipeline import write_clinvar_outputs
+
+            write_clinvar_outputs(
+                vcf_path, patho, build.feature_bed, tmp, chrom_map,
+                clinvar_pad=30, merge_final=True,
+            )
+            names = [
+                line.split("\t")[3]
+                for line in (Path(tmp) / "panels.clinvar.bed").read_text().splitlines()
+            ]
+            self.assertIn("BRCA1-NM_007294.4-CDS-2,Clinvar:edgevar", names)
+            self.assertNotIn("Clinvar:edgevar", names)
+            self.assertNotIn("BRCA1-NM_007294.4-CDS-2", names)
+
+            write_clinvar_outputs(
+                vcf_path, patho, build.feature_bed, tmp, chrom_map,
+                clinvar_pad=30, merge_final=False,
+            )
+            names = [
+                line.split("\t")[3]
+                for line in (Path(tmp) / "panels.clinvar.bed").read_text().splitlines()
+            ]
+            self.assertIn("BRCA1-NM_007294.4-CDS-2", names)
+            self.assertIn("Clinvar:edgevar", names)
+
 
 if __name__ == "__main__":
     unittest.main()

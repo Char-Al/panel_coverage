@@ -128,6 +128,11 @@ python -m unittest discover tests -v
   et d'autre, à la fois pour le test de chevauchement avec `panels.notcovered.bed`
   (un variant proche du bord du design est alors signalé) et pour l'intervalle
   écrit dans `panels.clinvar.bed` (la zone à séquencer inclut le padding).
+- BED final fusionné : avec `--merge-final`, les intervalles features + ClinVar
+  (padding inclus) du `panels.clinvar.bed` sont fusionnés (sémantique
+  `bedtools merge -c 4 -o collapse`) et leurs noms concaténés, ex.
+  `BRCA1-NM_007294.4-CDS-2,Clinvar:rsX` quand un variant padded touche un CDS.
+  Sans cette option, features et ClinVar restent sur des lignes distinctes.
 - Filtrage ClinVar : `CLNSIG` contient `Pathogenic` et/ou `Likely_pathogenic`
   (les entrées `Conflicting...` sont exclues) et le nombre d'étoiles est déduit
   du champ `CLNREVSTAT` (textuel dans le VCF officiel) via la table officielle :
