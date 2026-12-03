@@ -36,7 +36,23 @@ def _add_panel_args(parser: argparse.ArgumentParser) -> None:
             "(e.g. CDS,start_codon,stop_codon; default: CDS; empty = all features)"
         ),
     )
-    parser.add_argument("--transcript-prefix", default="NM_", help="valid transcript prefixes, comma-separated (default: NM_)")
+    parser.add_argument("--transcript-prefix", default="NM_", help="coding transcript prefixes, comma-separated (default: NM_)")
+    parser.add_argument(
+        "--noncoding-prefix",
+        default="",
+        help=(
+            "non-coding transcript prefixes, comma-separated, e.g. NR_ "
+            "(default: none); these transcripts use --noncoding-features"
+        ),
+    )
+    parser.add_argument(
+        "--noncoding-features",
+        default="exon",
+        help=(
+            "GTF feature types kept for non-coding transcripts, comma-separated "
+            "(default: exon; empty = all features)"
+        ),
+    )
     parser.add_argument("--chrom-prefix", default="NC_", help="chromosome prefixes kept for features, comma-separated (default: NC_)")
     parser.add_argument("--ucsc-names", action="store_true", help="use UCSC-style names (chr1) instead of Sequence-Name (1)")
     parser.add_argument("--outdir", default="results", help="output directory")
@@ -84,6 +100,8 @@ def cmd_panel(args: argparse.Namespace) -> int:
         flank=args.flank,
         features=tuple(f for f in args.features.split(",") if f),
         transcript_prefixes=tuple(p for p in args.transcript_prefix.split(",") if p),
+        noncoding_prefixes=tuple(p for p in args.noncoding_prefix.split(",") if p),
+        noncoding_features=tuple(f for f in args.noncoding_features.split(",") if f),
         chrom_prefixes=tuple(p for p in args.chrom_prefix.split(",") if p),
         max_len=args.max_len,
     )

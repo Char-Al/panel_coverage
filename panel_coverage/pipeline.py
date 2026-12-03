@@ -40,9 +40,20 @@ def build_panel(
     flank: int = 50,
     features: Sequence[str] = ("CDS",),
     transcript_prefixes: Sequence[str] = ("NM_",),
+    noncoding_prefixes: Sequence[str] = (),
+    noncoding_features: Sequence[str] = ("exon",),
     chrom_prefixes: Sequence[str] = ("NC_",),
     max_len: Optional[int] = None,
 ) -> PanelBuild:
+    """Build the panel BEDs, with per-class feature selection.
+
+    Transcripts starting with one of ``transcript_prefixes`` (e.g. NM_) use
+    ``features`` (default: CDS). Transcripts starting with one of
+    ``noncoding_prefixes`` (e.g. NR_) use ``noncoding_features`` (default:
+    exon) because non-coding transcripts have no CDS records. Transcripts
+    matching no prefix are ignored. An empty feature sequence means "all
+    features" for that class.
+    """
     genes = read_gene_list(genelist_path)
     with open(gtf_path) as handle:
         records = list(filter_gtf_by_genes(iter_gtf(handle), genes))
@@ -59,27 +70,31 @@ def build_panel(
         if rec.feature == "gene"
     ]
 
-    if features:
-        wanted_features = set(features)
-        feature_records = [rec for rec in records if rec.feature in wanted_features]
-    else:
-        feature_records = list(records)
+    coding_prefixes = tuple(transcript_prefixes)
+    noncoding = tuple(noncoding_prefixes)
 
     groups: Dict[Tuple[str, str], List] = {}
-    for rec in feature_records:
+    for rec in records:
         if rec.transcript:
             groups.setdefault((rec.chrom, rec.transcript), []).append(rec)
 
     intervals: List[Interval] = []
     used_transcripts = set()
     for (chrom, tx), recs in sorted(groups.items()):
-        if not tx.startswith(tuple(transcript_prefixes)):
+        if tx.startswith(coding_prefixes):
+            wanted = set(features) if features else None
+        elif noncoding and tx.startswith(noncoding):
+            wanted = set(noncoding_features) if noncoding_features else None
+        else:
             continue
         if not chrom.startswith(tuple(chrom_prefixes)):
             continue
+        selected = recs if wanted is None else [rec for rec in recs if rec.feature in wanted]
+        if not selected:
+            continue
         used_transcripts.add(tx)
         gene = recs[0].gene
-        for rec in recs:
+        for rec in selected:
             start = max(rec.start - 1 - flank, 0)
             end = rec.end + flank
             exon = rec.attributes.get("exon_number", "na")

@@ -11,3 +11,6 @@ NC_000017.11	RefSeq	CDS	7687360	7687490	.	+	0	gene_id "TP53"; transcript_id "NM_
 NC_000017.11	RefSeq	gene	7687500	7687900	.	+	.	gene_id "TP53"; transcript_id "XM_017001234.1"; db_xref "GeneID:7157"; gbkey "Gene"; gene "TP53";
 NC_000017.11	RefSeq	CDS	7687500	7687900	.	+	0	gene_id "TP53"; transcript_id "XM_017001234.1"; db_xref "GeneID:7157"; gbkey "CDS"; gene "TP53"; product "tumor protein p53 isoform X1";
 NW_009646201.1	RefSeq	gene	1000	2000	.	+	.	gene_id "MIR21"; transcript_id "NR_029645.1"; db_xref "GeneID:406991"; gbkey "ncRNA"; gene "MIR21";
+NC_000017.11	RefSeq	gene	50000000	50000500	.	+	.	gene_id "MIR301A"; transcript_id "NR_031890.1"; db_xref "GeneID:79650"; gbkey "ncRNA"; gene "MIR301A";
+NC_000017.11	RefSeq	exon	50000000	50000200	.	+	.	gene_id "MIR301A"; transcript_id "NR_031890.1"; db_xref "GeneID:79650"; gbkey "ncRNA"; gene "MIR301A"; exon_number "1";
+NC_000017.11	RefSeq	exon	50000310	50000500	.	+	.	gene_id "MIR301A"; transcript_id "NR_031890.1"; db_xref "GeneID:79650"; gbkey "ncRNA"; gene "MIR301A"; exon_number "2";

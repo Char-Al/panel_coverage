@@ -64,7 +64,8 @@ Useful options: `--flank 50` (bases around features), `--features CDS,start_codo
 alteration length in bp, see below), `--pad` (padding around ClinVar positions,
 see below), `--max-len N` (split feature intervals longer than N, see below),
 `--ucsc-names` (chromosomes `chr1` instead of `1`),
-`--transcript-prefix NM_,NR_`.
+`--transcript-prefix NM_` (coding transcripts) and `--noncoding-prefix NR_`
+(non-coding transcripts, see below).
 
 Quick test without real data:
 
@@ -109,6 +110,13 @@ python -m unittest discover tests -v
   `GENE-transcript-feature-exon_number` (e.g. `BRCA1-NM_007294.4-CDS-1`),
   restricted to `--transcript-prefix` transcripts on `--chrom-prefix`
   chromosomes. The flank is applied exactly (±N bp, 0-based half-open).
+- Mixed coding / non-coding panels: non-coding RNAs (NR_, lncRNAs, miRNAs…)
+  have no CDS records, so `--features CDS` alone retrieves nothing for them.
+  Pass `--noncoding-prefix NR_` (comma-separated list) and those transcripts
+  use `--noncoding-features` instead (default: `exon`), producing intervals
+  named e.g. `MIR301A-NR_031890.1-exon-2`. Transcripts matching no prefix are
+  still ignored, and the default (no `--noncoding-prefix`) keeps the previous
+  behaviour.
 - Duplicate-free merging: overlapping or adjacent feature intervals are merged
   (semantics of `bedtools merge -c 4 -o collapse`, implemented in pure Python,
   no BEDTools dependency) and their names are concatenated, sorted and

@@ -164,6 +164,45 @@ class TestPanel(unittest.TestCase):
             },
         )
 
+    def test_build_panel_noncoding_fallback_to_exons(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            genelist = Path(tmp) / "mixed.genelist"
+            genelist.write_text("BRCA1\nMIR301A\n")
+            build = build_panel(
+                genelist,
+                EXAMPLES / "genomic.gtf",
+                flank=50,
+                noncoding_prefixes=("NR_",),
+            )
+
+        self.assertEqual(build.missing_genes, [])
+        self.assertEqual(build.n_transcripts, 2)
+        features = {(iv.chrom, iv.start, iv.end, iv.name) for iv in build.feature_bed}
+        self.assertEqual(
+            features,
+            {
+                ("NC_000017.11", 43044244, 43044350, "BRCA1-NM_007294.4-CDS-1"),
+                ("NC_000017.11", 43109949, 43110550, "BRCA1-NM_007294.4-CDS-2"),
+                ("NC_000017.11", 49999949, 50000250, "MIR301A-NR_031890.1-exon-1"),
+                ("NC_000017.11", 50000259, 50000550, "MIR301A-NR_031890.1-exon-2"),
+            },
+        )
+        # Gene span minus padded exons: only the 9 bp gap remains not covered.
+        nc = {(iv.chrom, iv.start, iv.end, iv.name) for iv in build.notcovered_bed}
+        self.assertIn(("NC_000017.11", 50000250, 50000259, "MIR301A"), nc)
+        self.assertEqual(
+            sum(iv.end - iv.start for iv in build.notcovered_bed if iv.name == "MIR301A"), 9
+        )
+
+    def test_build_panel_noncoding_prefix_unchanged_behaviour_without_option(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            genelist = Path(tmp) / "mixed.genelist"
+            genelist.write_text("MIR301A\n")
+            build = build_panel(genelist, EXAMPLES / "genomic.gtf", flank=50)
+
+        self.assertEqual(build.feature_bed, [])
+        self.assertEqual(build.genes_without_feature_transcript, ["MIR301A"])
+
     def test_build_panel_multiple_features_merges_overlaps(self):
         build = build_panel(
             EXAMPLES / "panels.genelist",
