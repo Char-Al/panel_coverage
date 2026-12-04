@@ -84,6 +84,28 @@ Tests:
 python -m unittest discover tests -v
 ```
 
+## Post-processing any BED: the `bed` subcommand
+
+The merge and split operations used by the pipeline are also available
+standalone, on any BED file (replaces the old `bedtools merge` / ad-hoc shell
+steps):
+
+```bash
+python -m panel_coverage bed --input panel.bed --merge --max-len 200 --output panel.processed.bed
+```
+
+- `--merge`: merges overlapping or adjacent intervals, names concatenated
+  (sorted, deduplicated) — same semantics as `bedtools merge -c 4 -o collapse`.
+- `--max-len N`: splits intervals longer than N bp into near-equal contiguous
+  parts, each strictly shorter than N.
+- Without `--output`, the processed BED is written to stdout and the summary
+  goes to stderr, so the command can be used in pipes:
+  `panel-coverage bed --input x.bed --merge | bedtools intersect -a y.bed -b -`
+- With no operation requested, the BED is still normalised (sorted, 4 columns).
+
+The log summary reports the interval counts (input, after merge, split) and
+the output size in bp.
+
 ## Mapping to the original shell pipeline
 
 | Output | Old shell file |
