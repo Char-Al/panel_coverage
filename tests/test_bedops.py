@@ -1,0 +1,131 @@
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+from panel_coverage.bedops import process_bed
+
+
+def write_input(path: Path, content: str) -> Path:
+    path.write_text(content)
+    return path
+
+
+class TestBedops(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+
+    def output_path(self) -> Path:
+        return self.tmp / "out.bed"
+
+    def test_merge_only(self):
+        input = write_input(
+            self.tmp / "in.bed",
+            "17\t0\t100\tA\n17\t80\t150\tB\n17\t500\t600\tC\n",
+        )
+        out = self.output_path()
+        stats = process_bed(input, out, do_merge=True)
+
+        self.assertEqual(
+            out.read_text(),
+            "17\t0\t150\tA,B\n17\t500\t600\tC\n",
+        )
+        self.assertEqual(
+            stats,
+            {
+                "input_intervals": 3,
+                "merged_intervals": 2,
+                "split_intervals": 0,
+                "output_intervals": 2,
+                "output_bp": 250,
+            },
+        )
+
+    def test_split_only(self):
+        input = write_input(self.tmp / "in.bed", "17\t0\t250\tbig\n")
+        out = self.output_path()
+        stats = process_bed(input, out, max_len=100)
+
+        lines = out.read_text().splitlines()
+        lengths = sorted(int(l.split("\t")[2]) - int(l.split("\t")[1]) for l in lines)
+        self.assertEqual(lengths, [83, 83, 84])  # 250 bp -> 3 near-equal parts
+        self.assertTrue(all(l.split("\t")[3] == "big" for l in lines))
+        self.assertEqual(stats["input_intervals"], 1)
+        self.assertEqual(stats["split_intervals"], 1)
+        self.assertEqual(stats["output_intervals"], 3)
+        self.assertEqual(stats["output_bp"], 250)
+
+    def test_merge_then_split(self):
+        input = write_input(
+            self.tmp / "in.bed",
+            "17\t0\t100\tA\n17\t80\t350\tB\n",
+        )
+        out = self.output_path()
+        stats = process_bed(input, out, do_merge=True, max_len=100)
+
+        # Merge produces 0-350 (name A,B), then split into 4 near-equal parts.
+        lines = out.read_text().splitlines()
+        lengths = sorted(int(l.split("\t")[2]) - int(l.split("\t")[1]) for l in lines)
+        self.assertEqual(lengths, [87, 87, 88, 88])
+        self.assertTrue(all(l.split("\t")[3] == "A,B" for l in lines))
+        self.assertEqual(stats["merged_intervals"], 1)
+        self.assertEqual(stats["split_intervals"], 1)
+        self.assertEqual(stats["output_intervals"], 4)
+        self.assertEqual(stats["output_bp"], 350)
+
+    def test_no_operation_normalises_and_sorts(self):
+        input = write_input(
+            self.tmp / "in.bed",
+            "17\t500\t600\tC\n17\t0\t100\tA\n",
+        )
+        out = self.output_path()
+        stats = process_bed(input, out)
+
+        self.assertEqual(
+            out.read_text(),
+            "17\t0\t100\tA\n17\t500\t600\tC\n",
+        )
+        self.assertEqual(
+            stats,
+            {
+                "input_intervals": 2,
+                "merged_intervals": 0,
+                "split_intervals": 0,
+                "output_intervals": 2,
+                "output_bp": 200,
+            },
+        )
+
+    def test_three_column_bed(self):
+        input = write_input(
+            self.tmp / "in.bed",
+            "17\t0\t100\n17\t80\t150\n",
+        )
+        out = self.output_path()
+        process_bed(input, out, do_merge=True)
+
+        self.assertEqual(out.read_text(), "17\t0\t150\t\n")
+
+    def test_adjacent_intervals_merge(self):
+        input = write_input(
+            self.tmp / "in.bed",
+            "17\t0\t100\tA\n17\t100\t200\tB\n",
+        )
+        out = self.output_path()
+        process_bed(input, out, do_merge=True)
+
+        self.assertEqual(out.read_text(), "17\t0\t200\tA,B\n")
+
+    def test_output_to_stream(self):
+        input = write_input(self.tmp / "in.bed", "17\t0\t100\tA\n")
+        stream = io.StringIO()
+        stats = process_bed(input, stream, do_merge=False)
+
+        self.assertEqual(stream.getvalue(), "17\t0\t100\tA\n")
+        self.assertEqual(stats["output_intervals"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

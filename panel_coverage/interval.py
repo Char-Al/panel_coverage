@@ -144,11 +144,19 @@ def read_bed(path) -> List[Interval]:
 
 
 def write_bed(path, intervals: Iterable[Interval]) -> int:
+    """Write intervals sorted as a 4-column BED; `path` may be a path or an open text stream."""
+    if hasattr(path, "write"):
+        handle, close = path, False
+    else:
+        handle, close = open(path, "w"), True
     count = 0
-    with open(path, "w") as handle:
+    try:
         for iv in sorted(intervals, key=lambda i: (i.chrom, i.start, i.end)):
             handle.write(f"{iv.chrom}\t{iv.start}\t{iv.end}\t{iv.name}\n")
             count += 1
+    finally:
+        if close:
+            handle.close()
     return count
 
 
