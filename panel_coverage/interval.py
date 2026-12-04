@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import bisect
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional, Tuple
 
 
 @dataclass
@@ -60,6 +60,21 @@ def split(intervals: Iterable[Interval], max_len: int) -> List[Interval]:
             result.append(Interval(iv.chrom, pos, pos + size, iv.name))
             pos += size
     return result
+
+
+def split_with_count(
+    intervals: Iterable[Interval], max_len: Optional[int]
+) -> Tuple[List[Interval], int]:
+    """Apply split() and count the source intervals that were divided.
+
+    Returns (result, n_split). With no max_len (or 0/None), returns the
+    intervals unchanged with a count of 0.
+    """
+    items = list(intervals)
+    if not max_len:
+        return items, 0
+    count = sum(1 for iv in items if iv.end - iv.start > max_len)
+    return split(items, max_len), count
 
 
 def subtract(a: Iterable[Interval], b: Iterable[Interval]) -> List[Interval]:

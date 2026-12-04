@@ -1,6 +1,14 @@
 import unittest
 
-from panel_coverage.interval import Interval, IntervalIndex, merge, merge_with_names, split, subtract
+from panel_coverage.interval import (
+    Interval,
+    IntervalIndex,
+    merge,
+    merge_with_names,
+    split,
+    split_with_count,
+    subtract,
+)
 
 
 class TestInterval(unittest.TestCase):
@@ -93,6 +101,24 @@ class TestInterval(unittest.TestCase):
             all(a.end == b.start for a, b in zip(result, result[1:])),
             "pieces must be contiguous",
         )
+
+    def test_split_with_count(self):
+        intervals = [
+            Interval("17", 0, 50, "a"),
+            Interval("17", 100, 350, "b"),
+        ]
+        result, count = split_with_count(intervals, 100)
+        self.assertEqual(count, 1)
+        self.assertEqual(len(result), 4)  # a unchanged, b in three parts (84/83/83)
+        self.assertEqual(sorted((iv.end - iv.start) for iv in result[1:]), [83, 83, 84])
+        total = sum(iv.end - iv.start for iv in result)
+        self.assertEqual(total, 300)
+
+    def test_split_with_count_no_max(self):
+        intervals = [Interval("17", 0, 500, "a")]
+        result, count = split_with_count(intervals, None)
+        self.assertEqual(count, 0)
+        self.assertEqual(result, intervals)
 
     def test_split_invalid(self):
         with self.assertRaises(ValueError):

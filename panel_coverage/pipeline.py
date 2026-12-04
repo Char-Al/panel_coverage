@@ -15,7 +15,7 @@ from .interval import (
     merge_with_names,
     read_bed,
     rename,
-    split,
+    split_with_count,
     subtract,
     write_bed,
 )
@@ -101,10 +101,7 @@ def build_panel(
             intervals.append(Interval(chrom, start, end, f"{gene}-{tx}-{rec.feature}-{exon}"))
 
     feature_bed = merge_with_names(intervals)
-    n_split_intervals = 0
-    if max_len:
-        n_split_intervals = sum(1 for iv in feature_bed if iv.end - iv.start > max_len)
-        feature_bed = split(feature_bed, max_len)
+    feature_bed, n_split_intervals = split_with_count(feature_bed, max_len)
     notcovered_bed = subtract(gene_bed, feature_bed)
 
     genes_with_features = {recs[0].gene for (chrom, tx), recs in groups.items() if tx in used_transcripts}
@@ -241,12 +238,9 @@ def write_clinvar_outputs(
 
     final_bed = list(features_renamed) + clinvar_only
 
-    final_split = 0
     if merge_final:
         final_bed = merge_with_names(final_bed)
-    if max_len:
-        final_split = sum(1 for iv in final_bed if iv.end - iv.start > max_len)
-        final_bed = split(final_bed, max_len)
+    final_bed, final_split = split_with_count(final_bed, max_len)
     n_bed = write_bed(outdir / f"{prefix}.clinvar.bed", final_bed)
 
     final_bp = sum(iv.end - iv.start for iv in final_bed)
