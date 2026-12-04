@@ -1,9 +1,11 @@
+import contextlib
 import io
 import tempfile
 import unittest
 from pathlib import Path
 
 from panel_coverage.bedops import process_bed
+from panel_coverage.cli import main
 
 
 def write_input(path: Path, content: str) -> Path:
@@ -125,6 +127,42 @@ class TestBedops(unittest.TestCase):
 
         self.assertEqual(stream.getvalue(), "17\t0\t100\tA\n")
         self.assertEqual(stats["output_intervals"], 1)
+
+
+class TestBedCli(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+
+    def test_cli_with_output(self):
+        input = self.tmp / "in.bed"
+        input.write_text("17\t0\t100\tA\n17\t80\t350\tB\n")
+        out = self.tmp / "out.bed"
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            rc = main(["bed", "--input", str(input), "--output", str(out), "--merge", "--max-len", "100"])
+
+        self.assertEqual(rc, 0)
+        self.assertIn("After merge        : 1", stdout.getvalue())
+        self.assertIn(f"  -> {out}", stdout.getvalue())
+        lines = out.read_text().splitlines()
+        lengths = sorted(int(l.split("\t")[2]) - int(l.split("\t")[1]) for l in lines)
+        self.assertEqual(lengths, [87, 87, 88, 88])
+        self.assertTrue(all(l.split("\t")[3] == "A,B" for l in lines))
+
+    def test_cli_stdout_mode(self):
+        input = self.tmp / "in.bed"
+        input.write_text("17\t0\t100\tA\n17\t80\t150\tB\n")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            rc = main(["bed", "--input", str(input), "--merge"])
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(stdout.getvalue(), "17\t0\t150\tA,B\n")
+        self.assertIn("Input intervals    : 2", stderr.getvalue())
+        self.assertIn("After merge        : 1", stderr.getvalue())
+        self.assertIn("Output intervals   : 1 (150 bp)", stderr.getvalue())
 
 
 if __name__ == "__main__":

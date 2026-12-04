@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .assembly import read_assembly_report
+from .bedops import process_bed
 from .interval import read_bed
 from .pipeline import (
     build_panel,
@@ -178,6 +179,49 @@ def cmd_clinvar(args: argparse.Namespace) -> int:
     return 0
 
 
+def _add_bed_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--input", required=True, help="BED file to process")
+    parser.add_argument("--output", default=None, help="output BED file (default: stdout)")
+    parser.add_argument(
+        "--merge",
+        action="store_true",
+        help="merge overlapping/adjacent intervals (names concatenated, sorted, deduplicated)",
+    )
+    parser.add_argument(
+        "--max-len",
+        type=int,
+        default=None,
+        help="split intervals longer than N bp into near-equal parts (default: no split)",
+    )
+
+
+def cmd_bed(args: argparse.Namespace) -> int:
+    to_stdout = args.output is None
+    stats = process_bed(
+        args.input,
+        args.output or sys.stdout,
+        do_merge=args.merge,
+        max_len=args.max_len,
+    )
+    # Keep stdout pure BED when piping; write the summary to stderr in that case.
+    stream = sys.stderr if to_stdout else sys.stdout
+    print(f"Input intervals    : {stats['input_intervals']}", file=stream)
+    if args.merge:
+        print(f"After merge        : {stats['merged_intervals']}", file=stream)
+    if stats["split_intervals"]:
+        print(
+            f"Split intervals    : {stats['split_intervals']} (max-len {args.max_len})",
+            file=stream,
+        )
+    print(
+        f"Output intervals   : {stats['output_intervals']} ({stats['output_bp']} bp)",
+        file=stream,
+    )
+    if not to_stdout:
+        print(f"  -> {args.output}", file=stream)
+    return 0
+
+
 def _detect_flank(panel_dir, prefix: str) -> int:
     for path in Path(panel_dir).glob(f"{prefix}.features_flank*.bed"):
         suffix = path.name[len(prefix) + len(".features_flank") : -len(".bed")]
@@ -212,6 +256,10 @@ def build_parser() -> argparse.ArgumentParser:
     clinvar = sub.add_parser("clinvar", help="ClinVar -> uncovered pathogenic variants")
     _add_clinvar_args(clinvar)
     clinvar.set_defaults(func=cmd_clinvar)
+
+    bed = sub.add_parser("bed", help="merge and/or split any BED file (pure Python, no BEDTools)")
+    _add_bed_args(bed)
+    bed.set_defaults(func=cmd_bed)
 
     run = sub.add_parser("run", help="run panel then clinvar in one go")
     _add_panel_args(run)
