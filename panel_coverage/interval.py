@@ -77,6 +77,30 @@ def split_with_count(
     return split(items, max_len), count
 
 
+def intersect(a: Iterable[Interval], b: Iterable[Interval]) -> List[Interval]:
+    """Keep the parts of `a` overlapping `b` (bedtools intersect -a -b semantics).
+
+    Each interval of `a` is clipped to its overlapping portions of `b` and
+    keeps its original name; intervals of `a` with no overlap are dropped.
+    """
+    blocks: Dict[str, List[Interval]] = {}
+    for iv in merge(b):
+        blocks.setdefault(iv.chrom, []).append(iv)
+
+    result: List[Interval] = []
+    for iv in a:
+        for b_iv in blocks.get(iv.chrom, []):
+            if b_iv.start >= iv.end:
+                break
+            if b_iv.end <= iv.start:
+                continue
+            start = max(iv.start, b_iv.start)
+            end = min(iv.end, b_iv.end)
+            if end > start:
+                result.append(Interval(iv.chrom, start, end, iv.name))
+    return result
+
+
 def subtract(a: Iterable[Interval], b: Iterable[Interval]) -> List[Interval]:
     blocked: Dict[str, List[Interval]] = {}
     for iv in merge(b):

@@ -193,6 +193,18 @@ def _add_bed_args(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="split intervals longer than N bp into near-equal parts (default: no split)",
     )
+    parser.add_argument(
+        "--intersect",
+        default=None,
+        metavar="BED",
+        help="keep only the parts of --input overlapping this BED (original names kept)",
+    )
+    parser.add_argument(
+        "--subtract",
+        default=None,
+        metavar="BED",
+        help="remove the parts of --input overlapping this BED",
+    )
 
 
 def cmd_bed(args: argparse.Namespace) -> int:
@@ -202,10 +214,16 @@ def cmd_bed(args: argparse.Namespace) -> int:
         args.output or sys.stdout,
         do_merge=args.merge,
         max_len=args.max_len,
+        intersect_path=args.intersect,
+        subtract_path=args.subtract,
     )
     # Keep stdout pure BED when piping; write the summary to stderr in that case.
     stream = sys.stderr if to_stdout else sys.stdout
     print(f"Input intervals    : {stats['input_intervals']}", file=stream)
+    if args.intersect is not None:
+        print(f"After intersect    : {stats['intersect_intervals']} (with {args.intersect})", file=stream)
+    if args.subtract is not None:
+        print(f"After subtract     : {stats['subtract_intervals']} (with {args.subtract})", file=stream)
     if args.merge:
         print(f"After merge        : {stats['merged_intervals']}", file=stream)
     if stats["split_intervals"]:

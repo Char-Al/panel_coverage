@@ -38,6 +38,8 @@ class TestBedops(unittest.TestCase):
             stats,
             {
                 "input_intervals": 3,
+                "intersect_intervals": 0,
+                "subtract_intervals": 0,
                 "merged_intervals": 2,
                 "split_intervals": 0,
                 "output_intervals": 2,
@@ -93,6 +95,8 @@ class TestBedops(unittest.TestCase):
             stats,
             {
                 "input_intervals": 2,
+                "intersect_intervals": 0,
+                "subtract_intervals": 0,
                 "merged_intervals": 0,
                 "split_intervals": 0,
                 "output_intervals": 2,
@@ -129,6 +133,70 @@ class TestBedops(unittest.TestCase):
         self.assertEqual(stats["output_intervals"], 1)
 
 
+class TestSetOperations(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+
+    def output_path(self) -> Path:
+        return self.tmp / "out.bed"
+
+    def test_intersect_clips_and_keeps_names(self):
+        input = write_input(
+            self.tmp / "a.bed",
+            "17\t0\t200\tA\n17\t500\t600\tB\n",
+        )
+        other = write_input(self.tmp / "b.bed", "17\t100\t150\tx\n")
+        out = self.output_path()
+        stats = process_bed(input, out, intersect_path=other)
+
+        self.assertEqual(out.read_text(), "17\t100\t150\tA\n")
+        self.assertEqual(stats["input_intervals"], 2)
+        self.assertEqual(stats["intersect_intervals"], 1)
+        self.assertEqual(stats["output_intervals"], 1)
+
+    def test_intersect_multiple_overlaps_produces_fragments(self):
+        input = write_input(self.tmp / "a.bed", "17\t0\t300\tA\n")
+        other = write_input(self.tmp / "b.bed", "17\t50\t100\tx\n17\t150\t200\ty\n")
+        out = self.output_path()
+        process_bed(input, out, intersect_path=other)
+
+        self.assertEqual(out.read_text(), "17\t50\t100\tA\n17\t150\t200\tA\n")
+
+    def test_intersect_merges_b_before_clipping(self):
+        input = write_input(self.tmp / "a.bed", "17\t0\t300\tA\n")
+        # B's two touching intervals are merged internally before clipping
+        # (same choice as subtract/IntervalIndex), so A yields one fragment.
+        other = write_input(self.tmp / "b.bed", "17\t0\t150\tx\n17\t150\t300\ty\n")
+        out = self.output_path()
+        stats = process_bed(input, out, intersect_path=other)
+
+        self.assertEqual(out.read_text(), "17\t0\t300\tA\n")
+        self.assertEqual(stats["intersect_intervals"], 1)
+
+    def test_subtract_removes_overlapping_parts(self):
+        input = write_input(
+            self.tmp / "a.bed",
+            "17\t0\t200\tA\n17\t500\t600\tB\n",
+        )
+        other = write_input(self.tmp / "b.bed", "17\t50\t150\tx\n")
+        out = self.output_path()
+        stats = process_bed(input, out, subtract_path=other)
+
+        self.assertEqual(out.read_text(), "17\t0\t50\tA\n17\t150\t200\tA\n17\t500\t600\tB\n")
+        self.assertEqual(stats["subtract_intervals"], 3)
+
+    def test_intersect_and_subtract_combined(self):
+        input = write_input(self.tmp / "a.bed", "17\t0\t300\tA\n")
+        keep = write_input(self.tmp / "keep.bed", "17\t0\t200\tx\n")
+        drop = write_input(self.tmp / "drop.bed", "17\t100\t150\ty\n")
+        out = self.output_path()
+        process_bed(input, out, intersect_path=keep, subtract_path=drop)
+
+        self.assertEqual(out.read_text(), "17\t0\t100\tA\n17\t150\t200\tA\n")
+
+
 class TestBedCli(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -150,6 +218,20 @@ class TestBedCli(unittest.TestCase):
         lengths = sorted(int(l.split("\t")[2]) - int(l.split("\t")[1]) for l in lines)
         self.assertEqual(lengths, [87, 87, 88, 88])
         self.assertTrue(all(l.split("\t")[3] == "A,B" for l in lines))
+
+    def test_cli_intersect(self):
+        input = self.tmp / "in.bed"
+        input.write_text("17\t0\t200\tA\n17\t500\t600\tB\n")
+        other = self.tmp / "keep.bed"
+        other.write_text("17\t100\t150\tx\n")
+        out = self.tmp / "out.bed"
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            rc = main(["bed", "--input", str(input), "--intersect", str(other), "--output", str(out)])
+
+        self.assertEqual(rc, 0)
+        self.assertEqual(out.read_text(), "17\t100\t150\tA\n")
+        self.assertIn("After intersect    : 1", stdout.getvalue())
 
     def test_cli_stdout_mode(self):
         input = self.tmp / "in.bed"
