@@ -6,7 +6,14 @@ import re
 from dataclasses import dataclass
 from typing import Dict, IO, Iterable, Iterator, List, Set
 
+from .io_utils import open_text
+
 ATTRIBUTE_RE = re.compile(r'(\S+)\s+"([^"]*)"')
+
+
+def open_gtf(path):
+    """Open a GTF file, transparently handling .gtf and gzip-compressed .gtf.gz."""
+    return open_text(path)
 
 
 @dataclass

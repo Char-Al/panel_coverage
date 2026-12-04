@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-import gzip
 from dataclasses import dataclass
 from typing import Dict, Iterator, List
+
+from .io_utils import open_text
 
 REVIEW_STATUS_STARS = {
     "no_assertion_provided": 0,
@@ -14,12 +15,6 @@ REVIEW_STATUS_STARS = {
     "reviewed_by_expert_panel": 3,
     "practice_guideline": 4,
 }
-
-
-def open_text(path):
-    if str(path).endswith(".gz"):
-        return gzip.open(path, "rt", encoding="utf-8")
-    return open(path, "rt", encoding="utf-8")
 
 
 @dataclass

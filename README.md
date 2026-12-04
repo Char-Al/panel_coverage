@@ -30,7 +30,7 @@ panel_coverage/
 | File | Source |
 |---|---|
 | `panels.genelist` | your gene list (1 gene per line, official nomenclature) |
-| `genomic.gtf` | https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000001405.40/ (unzip the `ncbi_dataset` folder) |
+| `genomic.gtf` (or `genomic.gtf.gz`) | https://www.ncbi.nlm.nih.gov/datasets/genome/GCF_000001405.40/ (unzip the `ncbi_dataset` folder) |
 | `GRCh38_latest_assembly_report.txt` | https://ftp.ncbi.nlm.nih.gov/refseq/H_sapiens/annotation/GRCh38_latest/refseq_identifiers/GRCh38_latest_assembly_report.txt |
 | `clinvar.vcf.gz` | https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/ |
 
@@ -65,7 +65,8 @@ alteration length in bp, see below), `--pad` (padding around ClinVar positions,
 see below), `--max-len N` (split feature intervals longer than N, see below),
 `--ucsc-names` (chromosomes `chr1` instead of `1`),
 `--transcript-prefix NM_` (coding transcripts) and `--noncoding-prefix NR_`
-(non-coding transcripts, see below).
+(non-coding transcripts, see below). The `--gtf` file may be plain (`.gtf`)
+or gzip-compressed (`.gtf.gz`) — no need to decompress it first.
 
 Quick test without real data:
 

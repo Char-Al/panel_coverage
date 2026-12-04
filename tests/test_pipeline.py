@@ -1,3 +1,4 @@
+import gzip
 import tempfile
 import unittest
 from pathlib import Path
@@ -202,6 +203,20 @@ class TestPanel(unittest.TestCase):
 
         self.assertEqual(build.feature_bed, [])
         self.assertEqual(build.genes_without_feature_transcript, ["MIR301A"])
+
+    def test_build_panel_accepts_gzipped_gtf(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            gz_path = Path(tmp) / "genomic.gtf.gz"
+            data = (EXAMPLES / "genomic.gtf").read_bytes()
+            with gzip.open(gz_path, "wb") as handle:
+                handle.write(data)
+
+            from_gz = build_panel(EXAMPLES / "panels.genelist", gz_path, flank=50)
+            from_plain = build_panel(EXAMPLES / "panels.genelist", EXAMPLES / "genomic.gtf", flank=50)
+
+        self.assertEqual(from_gz.feature_bed, from_plain.feature_bed)
+        self.assertEqual(from_gz.n_transcripts, 2)
+        self.assertEqual(from_gz.panel_gtf_lines, from_plain.panel_gtf_lines)
 
     def test_build_panel_multiple_features_merges_overlaps(self):
         build = build_panel(

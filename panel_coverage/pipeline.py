@@ -8,7 +8,7 @@ from typing import Dict, List, Sequence, Tuple
 
 from .assembly import read_chrom_map, write_chrom_map
 from .clinvar import ClinvarVariant, is_reported, iter_clinvar_vcf, open_text
-from .gtf import filter_gtf_by_genes, iter_gtf, read_gene_list
+from .gtf import filter_gtf_by_genes, iter_gtf, open_gtf, read_gene_list
 from .interval import (
     Interval,
     IntervalIndex,
@@ -55,7 +55,7 @@ def build_panel(
     features" for that class.
     """
     genes = read_gene_list(genelist_path)
-    with open(gtf_path) as handle:
+    with open_gtf(gtf_path) as handle:
         records = list(filter_gtf_by_genes(iter_gtf(handle), genes))
 
     found = {rec.gene for rec in records}
